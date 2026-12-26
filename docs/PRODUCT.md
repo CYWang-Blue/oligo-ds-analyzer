@@ -12,3 +12,11 @@ Use synthetic profiles only. This exploratory tool illustrates how distinct redi
 6. Download the ZIP before changing inputs. Results identify scenario and replicate (zero denotes a baseline or theory). Statistics summarize areas. Settings contain the input table, vector or model, and variation parameters. For replay use the same package versions and enter the settings manually.
 
 Use paired columns for common IDs, including explicit zeros for known absences. Never substitute zero for an unknown. Confirm merged groups only after aggregating the same constituents on both sides. Recheck allocations after every edit. Changing peak count rebuilds the input example. Chart spacing never reassigns peaks.
+
+## Replaying a schema 2 download
+
+Set peak count from ids, copy inputs in columns order and restore merged, common_groups_confirmed and merged_allocation_confirmed. Restore partition and middle. For DS assignment or PS mode, enter sites in order (Rp and Δ), select hypothesis and restore each mapping triple in elution order. Its fields are state, zero-based index into ids and early fraction. Restore mixed_ds_confirmed when present. Check early against the displayed frozen fractions. A null early array means S/R was unavailable.
+
+Select space and mode. Both distribution spaces support Transfer / compensate. Use signed percentage points per unit amplitude with coefficients summing to zero. Set start, end and step and match vector to ids in order when applicable. Global tilt derives its slopes from that order. Check amplitudes against the exported list.
+
+Restore enabled, source and seed where present. For uniform noise use the first target value. For per-peak noise use the RSD input column. For Space 1 restore reference_count and sample_count or use the corresponding whole rows. In reference_replicates and sample_replicates, enter input_ids as the header and input_rows exactly as recorded. The normalized_percent arrays use normalized_ids order and provide a cross-check. Scenario resampling uses only sample_replicates. Restore resolution and overlay_points for the same display. The extreme_points list records the default metric extrema independently of manual selection.

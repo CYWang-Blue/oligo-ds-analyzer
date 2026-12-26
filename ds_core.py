@@ -63,10 +63,12 @@ def trace(x, rt, width, resolution):
             [np.linspace(c - 9 * s, c + 9 * s, 361) for c, s in zip(centers, w)]
         )
     )
-    signal = sum(
-        a * np.exp(-0.5 * ((grid - c) / s) ** 2) / (s * np.sqrt(2 * np.pi))
-        for a, c, s in zip(x, centers, w)
-    )
+    # Overlapping grids introduce unequal quadrature weights. Preserve unit
+    # area for each sampled Gaussian before adding its contribution.
+    signal = np.zeros_like(grid)
+    for a, c, s in zip(x, centers, w):
+        density = np.exp(-0.5 * ((grid - c) / s) ** 2) / (s * np.sqrt(2 * np.pi))
+        signal += a * density / np.trapezoid(density, grid)
     return grid, signal
 
 

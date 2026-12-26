@@ -54,7 +54,20 @@ def actual_rows(label, ids, base):
     )
     data = d.finite(pd.DataFrame(rows, columns=header)[ids])
     st.caption(f"Input totals before closure · {data.sum(1).round(5).tolist()}")
-    return d.close(data)
+    closed = d.close(data)
+    return closed, dict(
+        input_ids=header,
+        input_rows=d.finite(rows).tolist(),
+        normalized_ids=ids,
+        normalized_percent=closed.tolist(),
+    )
+
+
+def preserve_variation():
+    """Retain hidden widgets through toggle and pending grouping confirmation."""
+    for key in list(st.session_state):
+        if key.startswith("var_"):
+            st.session_state[key] = st.session_state[key]
 
 
 def run():
@@ -96,7 +109,8 @@ def run():
             and all((re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,23}", k) for k in ids)),
             "Use unique IDs starting with a letter, up to 24 letters, digits, underscores or hyphens.",
         )
-        if merged:
+        if merged and not confirmed:
+            preserve_variation()
             d.require(confirmed, "Confirm common groups before comparison.")
         a = d.finite(data.Reference)
         b = d.finite(data.Measured.replace("removed", "0"))
@@ -149,7 +163,13 @@ def run():
         mode = st.selectbox(
             "Change",
             (
-                ["Direct target", "Global tilt", "Local factors", "PS model"]
+                [
+                    "Direct target",
+                    "Global tilt",
+                    "Local factors",
+                    "Transfer / compensate",
+                    "PS model",
+                ]
                 if space.startswith("2")
                 else ["Local factors", "Transfer / compensate", "Direct target"]
             ),
@@ -178,9 +198,14 @@ def run():
         middle=middle,
         resolution=resolution,
         merged=merged,
+        common_groups_confirmed=confirmed if merged else None,
+        merged_allocation_confirmed=allocated if merged else None,
+        mixed_ds_confirmed=None,
+        schema=2,
+        ids=ids,
     )
     if not one:
-        params.update(start=start, end=end, step=step)
+        params.update(start=start, end=end, step=step, amplitudes=ts)
     if mode == "PS model" or partition == "DS assignment":
         st.warning(
             "Assumed mapping may be wrong. Coelution and alternative site models can give the same profile. No unique inverse or assumed reagent effect."
@@ -219,6 +244,11 @@ def run():
             return d.chemistry(ref, site.Rp, site["Δ"], t, mapping, which)
 
         _, pred, w = chem(0)
+        params["independent_residual_pp"] = (pred - ref).tolist()
+        if not np.allclose(pred, ref, rtol=0, atol=1e-10):
+            st.warning(
+                "Nonzero independent residual. The assumed probabilities, mapping or independence may differ from the reference. This does not identify a unique cause."
+            )
         if partition == "DS assignment":
             early = w
         mixed = any(
@@ -226,13 +256,13 @@ def run():
         )
         if len(names) > n:
             st.warning("DS states share peaks. Within-peak detail is lost.")
-            if mixed and (
-                not st.checkbox(
+            if mixed:
+                params["mixed_ds_confirmed"] = st.checkbox(
                     "Confirm frozen allocation for mixed DS groups",
                     key="Confirm frozen allocation for mixed DS groups" + epoch,
                 )
-            ):
-                early = None
+                if not params["mixed_ds_confirmed"]:
+                    early = None
         st.caption(
             "Independent multiplies site probabilities. Split models anchor to the reference and reweight by shifted / initial DS probability. Compare hypotheses below to inspect assumption sensitivity."
         )
@@ -299,9 +329,7 @@ def run():
             profiles = [d.perturb(ref, mode, vals, t) for t in ts]
             params["vector"] = vals.tolist()
     if not enabled:
-        for key in list(st.session_state):
-            if key.startswith("var_"):
-                st.session_state[key] = st.session_state[key]
+        preserve_variation()
     seed = 0
     actual = None
     rsd = np.zeros(n)
@@ -317,8 +345,12 @@ def run():
                 "Space 1 uses supplied rows intact. Scenarios resample whole sample rows with replacement and apply their ratios to column means before closure. Dependence is retained through shared row selection, covariance can change after scaling."
             )
             if one:
-                refs = actual_rows("Reference replicates", ids, ref)
-            actual = actual_rows("Sample replicates", ids, sample)
+                refs, params["reference_replicates"] = actual_rows(
+                    "Reference replicates", ids, ref
+                )
+            actual, params["sample_replicates"] = actual_rows(
+                "Sample replicates", ids, sample
+            )
             samples = actual
         else:
             st.caption(
@@ -522,7 +554,8 @@ def run():
                     params,
                     inputs=data.values.tolist(),
                     columns=list(data.columns),
-                    actual=None if actual is None else actual.tolist(),
+                    overlay_points=[results.Point[i] for i in selected],
+                    extreme_points=[results.Point[i] for i in dict.fromkeys(extremes)],
                 ),
                 indent=2,
             ),

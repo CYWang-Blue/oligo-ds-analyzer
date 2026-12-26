@@ -1,5 +1,69 @@
 from playwright.sync_api import sync_playwright
-import zipfile, csv, io, time
+import zipfile, csv, io, time, json, os
+from pathlib import Path
+
+
+def keep(info, name):
+    if os.environ.get("EVIDENCE_DIR"):
+        info.value.save_as(Path(os.environ["EVIDENCE_DIR"]) / name)
+
+
+def check_whole(page, btn):
+    page.get_by_text("Contains merged or coeluting peaks", exact=True).click()
+    page.get_by_text("Confirm common groups before comparison.", exact=True).wait_for()
+    page.get_by_text("I confirm common grouping", exact=True).click()
+    page.get_by_text(
+        "S/R undefined without a confirmed reference partition.", exact=True
+    ).wait_for()
+    page.get_by_text(
+        "I confirm fixed early allocations for all mixed groups", exact=True
+    ).click()
+    page.get_by_text(
+        "S/R undefined without a confirmed reference partition.", exact=True
+    ).wait_for(state="hidden")
+    control = page.get_by_role("combobox", name="Variation source")
+    control.evaluate("e=>e.scrollIntoView({block:'center'})")
+    page.wait_for_timeout(900)
+    control.click()
+    page.get_by_role("option", name="Whole rows").click()
+    page.get_by_text("Reference draw · n=1", exact=True).wait_for()
+    for label, text in [
+        ("Reference replicates", "P2,P1,P3,P4\n2,1,3,4\n4,3,2,1"),
+        ("Sample replicates", "P1,P2,P3,P4\n4,1,3,2\n1,2,4,3\n3,1,1,5"),
+    ]:
+        box = page.get_by_role("textbox", name=label).first
+        box.fill(text)
+        box.press("Control+Enter")
+        page.get_by_text(
+            (
+                "Reference draw · n=2"
+                if label.startswith("Ref")
+                else "Sample draw · n=3"
+            ),
+            exact=True,
+        ).wait_for()
+    with page.expect_download() as info:
+        btn.click()
+    keep(info, "whole.zip")
+    with zipfile.ZipFile(info.value.path()) as z:
+        cfg = json.loads(z.read("settings.json"))
+        rows = list(csv.DictReader(io.StringIO(z.read("results.csv").decode())))
+    assert cfg["common_groups_confirmed"] and cfg["merged_allocation_confirmed"]
+    assert cfg["early"] == [1, 1, 0, 0] and cfg["partition"] == "Manual"
+    assert len(rows) == 7
+    for kind, count in [("reference", 2), ("sample", 3)]:
+        entry = cfg[kind + "_replicates"]
+        assert cfg[kind + "_count"] == count
+        output = [row for row in rows if row["Series"] == kind.capitalize() + " draw"]
+        assert len(output) == len(entry["input_rows"]) == count
+        for raw, closed, row in zip(
+            entry["input_rows"], entry["normalized_percent"], output, strict=True
+        ):
+            by_id = dict(zip(entry["input_ids"], raw))
+            expected = [100 * by_id[k] / sum(raw) for k in cfg["ids"]]
+            assert expected == closed == [float(row["Area_" + k]) for k in cfg["ids"]]
+    print("Whole rows replay OK, 2 reference and 3 sample rows")
+
 
 with sync_playwright() as p:
     b = p.chromium.launch(executable_path="/usr/bin/chromium", headless=True)
@@ -19,9 +83,28 @@ with sync_playwright() as p:
         page.get_by_text("Draw · n=30", exact=True).wait_for()
         with page.expect_download() as info:
             btn.click()
+        keep(info, f"sweep-{w}.zip")
         z = zipfile.ZipFile(info.value.path())
         rows = list(csv.DictReader(io.StringIO(z.read("results.csv").decode())))
         print(z.namelist(), len(rows))
+        cfg = json.loads(z.read("settings.json"))
+        assert cfg["amplitudes"] == [0, 0.25, 0.5, 0.75, 1] and cfg["vector"] == [
+            -1,
+            0,
+            0,
+            0,
+        ]
+        observed = []
+        for metric in ["Similarity %", "S/R"]:
+            for op in [min, max]:
+                observed.append(
+                    op(rows[2:], key=lambda row: float(row[metric]))["Point"]
+                )
+        assert (
+            cfg["overlay_points"]
+            == cfg["extreme_points"]
+            == list(dict.fromkeys(observed))
+        )
         assert len(rows) == 37
         assert all(
             abs(sum(float(v) for k, v in r.items() if k.startswith("Area_")) - 100)
@@ -31,5 +114,7 @@ with sync_playwright() as p:
         assert page.evaluate("document.documentElement.scrollWidth") <= w
         page.get_by_text("Reset synthetic example", exact=True).click()
         page.get_by_text("Reference draw · n=6", exact=True).wait_for()
+        if w == 1366:
+            check_whole(page, btn)
         page.close()
     b.close()

@@ -121,6 +121,7 @@ def test_ps_entry():
     ui.radio[0].set_value(ui.radio[0].options[1]).run()
     ui.selectbox[1].select("PS model").run()
     assert not ui.error and not ui.exception
+    assert any("Nonzero independent residual" in item.value for item in ui.warning)
     assert any("No unique inverse" in item.value for item in ui.warning)
     assert len(ui.dataframe[-1].value) == 37
     ui.selectbox[0].select("DS assignment").run()
@@ -144,3 +145,102 @@ def test_unknown():
     assert ui.error
     ui.text_area[0].set_value(raw.replace("25.0,25.0", "25.0,removed", 1)).run()
     assert ui.dataframe[-1].value.Area_P1[1] == 0
+
+
+@pytest.mark.parametrize(
+    "mode,expected",
+    [
+        ("Direct target", [100, 0, 0, 0]),
+        ("Global tilt", [0, 100 / 6, 100 / 3, 50]),
+        ("Local factors", [0, 100 / 3, 100 / 3, 100 / 3]),
+        ("Transfer / compensate", [24, 26, 25, 25]),
+    ],
+)
+def test_space_two(mode, expected):
+    ui = app()
+    ui.radio[0].set_value(ui.radio[0].options[1]).run()
+    ui.selectbox[1].select(mode).run()
+    assert not ui.exception and not ui.error
+    rows = ui.dataframe[-1].value
+    np.testing.assert_allclose(
+        rows[rows.Series == "Theory"].filter(regex="^Area_").iloc[-1], expected
+    )
+    if mode == "Transfer / compensate":
+        ui.text_area[-1].set_value("P4,-0.2\nP1,-0.2\nP3,0.2\nP2,0.2").run()
+        rows = ui.dataframe[-1].value
+        np.testing.assert_allclose(
+            rows[rows.Series == "Theory"].filter(regex="^Area_").iloc[-1],
+            [24.8, 25.2, 25.2, 24.8],
+        )
+        ui.text_area[-1].set_value("P4,0\nP1,-1\nP3,0\nP2,0").run()
+        assert ui.error
+
+
+@pytest.mark.parametrize("source", ["Uniform RSD", "Per-peak RSD", "Whole rows"])
+def test_sweep(source):
+    ui = app()
+    ui.radio[0].set_value(ui.radio[0].options[2]).run()
+    for control, value in zip(ui.number_input[1:5], [0.1, 0.7, 0.2, 197]):
+        control.set_value(value)
+    ui.selectbox[-1].select(source).run()
+    if source == "Whole rows":
+        ui.text_area[-1].set_value("P1,P2,P3,P4\n10,20,30,40\n40,30,20,10").run()
+    if source == "Uniform RSD":
+        ui.number_input[-1].set_value(2.5).run()
+    if source == "Per-peak RSD":
+        ui.text_area[0].set_value(
+            "\n".join(
+                row.rsplit(",", 1)[0] + "," + str(i)
+                for i, row in enumerate(ui.text_area[0].value.splitlines())
+            )
+        ).run()
+    assert not ui.error and not ui.exception
+    rows = ui.dataframe[-1].value
+    assert rows.Amplitude.dropna().unique().tolist() == [0.1, 0.3, 0.5, 0.7]
+    if source == "Per-peak RSD":
+        np.testing.assert_allclose(
+            rows.filter(regex="^Area_").iloc[3:9],
+            d.draw([0.9, 1, 1, 1], [0, 1, 2, 3], 6, np.random.default_rng(197)),
+        )
+    ui.toggle[0].set_value(False).run()
+    assert len(ui.dataframe[-1].value) == 6
+    ui.toggle[0].set_value(True).run()
+    assert ui.selectbox[-1].value == source
+    assert ui.dataframe[-1].value.equals(rows)
+
+
+@pytest.mark.parametrize(
+    "rt,width,spacing",
+    [
+        ([-1000, 1000], [0.001, 100], 3),
+        ([0, 0.01], [1, 0.09], 1),
+        ([1000, 1000], [0.001, 100], 0.1),
+    ],
+)
+def test_extreme_display(rt, width, spacing):
+    for weights in ([100, 0], [0, 100], [99, 1]):
+        grid, signal = d.trace(weights, rt, width, spacing)
+        assert np.trapezoid(signal, grid) == pytest.approx(100, abs=1e-9)
+
+
+def test_mixed_ds_allocation():
+    ui = app()
+    ui.selectbox[0].select("DS assignment").run()
+    mapping = ui.text_area[-1]
+    mapping.set_value(mapping.value.replace("RRRR,P1,1", "RRRR,P1,0")).run()
+    assert ui.dataframe[-1].value["S/R"].isna().all()
+    ui.checkbox[-1].check().run()
+    assert ui.dataframe[-1].value["S/R"].iloc[0] == pytest.approx(50 / 43.75)
+    ui.checkbox[-1].uncheck().run()
+    assert ui.dataframe[-1].value["S/R"].isna().all()
+
+
+def test_pending_group_keeps_variation():
+    ui = app()
+    ui.selectbox[-1].select("Whole rows").run()
+    ui.text_area[-1].set_value("P1,P2,P3,P4\n1,2,3,4\n4,3,2,1").run()
+    ui.checkbox[0].check().run()
+    assert ui.error
+    ui.checkbox[1].check().run()
+    assert ui.selectbox[-1].value == "Whole rows"
+    assert len(ui.dataframe[-1].value) == 5
