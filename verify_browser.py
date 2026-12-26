@@ -23,7 +23,11 @@ def keep(info, name):
 
 
 def check_whole(page, btn):
-    page.get_by_text("Contains merged or coeluting peaks", exact=True).click()
+    # Reset swaps widget identities. Wait for Streamlit to retire the old DOM.
+    merged = page.get_by_text("Contains merged or coeluting peaks", exact=True)
+    page.locator('[data-testid="stStatusWidget"]').wait_for(state="hidden")
+    expect(merged).to_have_count(1, timeout=30000)
+    merged.click()
     page.get_by_text("Confirm common groups before comparison.", exact=True).wait_for()
     page.get_by_text("I confirm common grouping", exact=True).click()
     page.get_by_text(
