@@ -1,0 +1,146 @@
+import numpy as np
+import pytest
+from streamlit.testing.v1 import AppTest
+import ds_core as d
+
+a = np.full(4, 25.0)
+e = [1, 1, 0, 0]
+
+
+@pytest.mark.parametrize(
+    "delta,sr,sim",
+    [
+        ([0] * 4, 1, 100),
+        ([-0.2, 0.2, 0, 0], 1, 99.8),
+        ([-0.2, 0, 0.2, 0], 50 / 49.8, 99.8),
+        ([-0.2, 0.2, 0.2, -0.2], 1, 99.6),
+        ([-0.4, 0.4, 0, 0], 1, 99.6),
+    ],
+)
+def test_transfer(delta, sr, sim):
+    x = d.perturb(a, "Transfer / compensate", delta, 1)
+    np.testing.assert_allclose(x, a + delta)
+    np.testing.assert_allclose(d.scores(a, x, e), [sr, sim])
+
+
+def test_loss():
+    ref = [10, 40, 25, 25]
+    x = d.perturb(ref, "Local factors", [-1, 0, 0, 0], 1)
+    np.testing.assert_allclose(d.scores(ref, x, e), [1.125, 90])
+    assert np.isnan(d.scores(a, [0, 0, 1, 1], e)[0])
+    assert np.isnan(d.scores(a, a, None)[0])
+    for bad in [[1, -1], [0, 0], [None, 1], [1, np.inf]]:
+        with pytest.raises(ValueError):
+            d.close(bad)
+    with pytest.raises(ValueError):
+        d.perturb(a, "Local factors", [-1] * 4, 1)
+    for merged in [True, False]:
+        with pytest.raises(ValueError):
+            d.partition("Count halves", [1] * 3, None, merged)
+    assert d.partition("Count halves", [1] * 3, "Late", False).tolist() == [1, 0, 0]
+
+
+def test_display():
+    for spacing, width, rt in [
+        (1, [0.2] * 4, [1, 2, 3, 4]),
+        (0.2, [0.1, 0.4, 0.5, 0.8], [1, 1, 3, 5]),
+    ]:
+        x, y = d.trace(a, rt, width, spacing)
+        assert np.trapezoid(y, x) == pytest.approx(100, abs=0.01)
+        assert d.scores(a, a, e) == (1, 100)
+
+
+def test_noise():
+    rows = d.draw(a, [1] * 4, 30, np.random.default_rng(11))
+    np.testing.assert_allclose(rows.sum(1), 100)
+    assert (rows >= 0).all()
+    assert np.isnan(d.summary(rows[:1])["SD"]).all()
+    assert np.isnan(d.summary(np.array([[0.0, 1.0], [0.0, 1.0]]))["RSD"][0])
+    assert len(list(d.scenarios([a], False, 1, 2))) == 1
+    for actual in [None, rows]:
+
+        def run():
+            return np.array([x for _, _, x in d.scenarios([a], True, 1, 2, actual)])
+
+        assert run().shape == (7, 4)
+        np.testing.assert_array_equal(run(), run())
+    for _, _, x in d.scenarios([a], True, 0, 2):
+        np.testing.assert_allclose(a, x)
+
+
+def test_ps():
+    m = [(s, i * 12 // 16, int(i < 8)) for i, s in enumerate(d.states(4))]
+    ref = np.bincount([k for _, k, _ in m]) * 100 / 16
+    for model in ["Independent", "Prior split", "Equal split"]:
+        x, p, w = d.chemistry(ref, [0.5] * 4, [0] * 4, 0, m, model)
+        np.testing.assert_allclose(x, ref)
+        np.testing.assert_allclose(p, ref)
+        assert w @ ref == 50
+    with pytest.raises(ValueError):
+        d.chemistry(ref, [0.5] * 4, [0] * 4, 0, m[:-1], model)
+    wrong = m.copy()
+    wrong[1] = (m[1][0], 1, 1)
+    assert not np.allclose(
+        d.chemistry(ref, [0.5] * 4, [0] * 4, 0, wrong, "Independent")[0], ref
+    )
+
+
+def app():
+    return AppTest.from_file("simulator.py", default_timeout=30).run()
+
+
+def test_entry():
+    ui = app()
+    assert not ui.exception and len(ui.dataframe[-1].value) == 14
+    for space in ui.radio[0].options[1:]:
+        ui.radio[0].set_value(space).run()
+        ui.number_input[-2].set_value(77).run()
+        before = ui.dataframe[-1].value
+        assert len(before) == 37
+        ui.toggle[0].set_value(False).run()
+        assert len(ui.dataframe[-1].value) == 7
+        ui.toggle[0].set_value(True).run()
+        assert before.equals(ui.dataframe[-1].value)
+    ui.button[0].click().run()
+    assert len(ui.dataframe[-1].value) == 14
+
+
+def test_groups():
+    ui = app()
+    ui.checkbox[0].check().run()
+    assert ui.error
+    ui.checkbox[1].check().run()
+    assert ui.dataframe[-1].value["S/R"].isna().all()
+    ui.checkbox[2].check().run()
+    assert ui.dataframe[-1].value["S/R"][0] == 1
+
+
+def test_ps_entry():
+    ui = app()
+    ui.number_input[0].set_value(12).run()
+    ui.radio[0].set_value(ui.radio[0].options[1]).run()
+    ui.selectbox[1].select("PS model").run()
+    assert not ui.error and not ui.exception
+    assert any("No unique inverse" in item.value for item in ui.warning)
+    assert len(ui.dataframe[-1].value) == 37
+    ui.selectbox[0].select("DS assignment").run()
+    assert not ui.exception and not ui.error
+
+
+def test_actual():
+    ui = app()
+    ui.selectbox[-1].select("Whole rows").run()
+    ui.text_area[-1].set_value("P2,P1,P3,P4\n30,20,25,25\n10,40,20,30").run()
+    assert not ui.exception
+    assert ui.dataframe[-1].value.Area_P1.tolist() == [25, 25, 25, 20, 40]
+    ui.text_area[-1].set_value("P1,P3,P4\n10,20,30").run()
+    assert ui.error
+
+
+def test_unknown():
+    ui = app()
+    raw = ui.text_area[0].value
+    ui.text_area[0].set_value(raw.replace("25.0,25.0", "25.0,unknown", 1)).run()
+    assert ui.error
+    ui.text_area[0].set_value(raw.replace("25.0,25.0", "25.0,removed", 1)).run()
+    assert ui.dataframe[-1].value.Area_P1[1] == 0

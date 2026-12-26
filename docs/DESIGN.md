@@ -1,0 +1,25 @@
+# Design and verification
+
+Use a separate Python 3.11 environment from the repository root.
+
+```sh
+python3.11 -m venv /tmp/profile-env
+. /tmp/profile-env/bin/activate
+python -m pip install -r requirements-simulator.txt pytest==9.2.0
+python -m pytest -q test_simulator.py
+python -m streamlit run simulator.py --server.address 127.0.0.1 --server.headless true --browser.gatherUsageStats false
+```
+
+In a second shell with that environment activated and Chromium installed at /usr/bin/chromium, install playwright==1.66.1 and run `python verify_browser.py`. It exercises the local server on port 8501 at two viewport widths, downloads the example, checks closure and resets. Times include browser rendering and are diagnostic only.
+
+For release, review the diff against the current development head, check for intervening edits, run the tests in a fresh environment and complete independent scientific review. Publish only after authorization, selecting simulator.py and installing requirements-simulator.txt explicitly on a separate service. Hosts that only read requirements.txt will need separate build configuration. Roll back by withdrawing that service. Existing entry points and dependencies are independent.
+
+## Calculation contract
+
+ds_core.py receives vectors in stable reference order. Each nonnegative vector is divided by its positive total and multiplied by 100. Overall Similarity sums elementwise minima against the fixed reference. S/R is 50 divided by the normalized early subtotal. Fractions are frozen at the initial reference hypothesis, even when a shift would change the hidden composition within a peak. Undefined values propagate to metric summaries. Manual allocations and common groups are user assumptions. Count halves uses reference order and requires an explicit odd middle choice. Display traces sum area times unit Gaussian densities over a shared grid spanning nine standard deviations per peak. Metrics use the original vectors directly.
+
+For target CV c, independent multiplicative lognormal factors have log variance log(1+c²) and log mean minus half that variance. Closure changes realized CV and covariance. Whole-row input preserves supplied normalized observations. Scenario resampling applies one intact vector of ratios to sample column means per draw before closure. A zero column cannot supply noise for a positive scenario. SD uses n−1 and RSD is 100 SD / mean. One observation has undefined SD and RSD. A zero mean has undefined RSD. Six draws are descriptive only.
+
+A sweep includes start and steps through end without forcing an off-grid endpoint. Local and global factors use 100 Aᵢ fᵢ / Σ Aⱼ fⱼ. Explicit transfers add a balanced signed vector in percentage points. Direct targets interpolate closed profiles. Limits are 2–64 peaks, 100 scenarios, 500 rows per analytical series and 1–10 binary sites.
+
+Independent state weights multiply the selected Rp or Sp probabilities. Mapping pools them by peak. User order records elution and peak RT determines displayed location. Independent residual is predicted minus reference in percentage points. Alternative hypotheses split each observed area equally or proportional to initial state probabilities within that peak. They multiply those latent areas by shifted / initial independent state probabilities and close. These are sensitivity hypotheses, with site probabilities serving as tilt parameters in the anchored models. Their resulting marginal probabilities need not equal those parameters. The spread across hypotheses illustrates structural uncertainty without estimating confidence limits. No mapping or site probabilities are inferred.

@@ -1,0 +1,542 @@
+"""Streamlit entry point. No file or network I/O for profile data."""
+
+import csv
+import io
+import re
+import zipfile
+import json
+import streamlit as st
+import pandas as pd
+import numpy as np
+import plotly.express as px
+import plotly.graph_objects as go
+import ds_core as d
+
+st.set_page_config(page_title="DS Profile Simulator", layout="wide")
+st.title("DS Profile Simulator · v1")
+st.warning(
+    "Synthetic, non-confidential data only. Session calculations and downloads are exploratory. No product-quality inference."
+)
+
+
+def reset():
+    generation = st.session_state.get("generation", 0) + 1
+    st.session_state.clear()
+    st.session_state.generation = generation
+
+
+epoch = "_" + str(st.session_state.get("generation", 0))
+st.button("Reset synthetic example", on_click=reset)
+
+
+def table(label, columns, default, key):
+    text = st.text_area(label + " · " + ", ".join(columns), default, key=key + epoch)
+    rows = list(csv.reader(io.StringIO(text), strict=True))
+    d.require(
+        rows and all((len(r) == len(columns) for r in rows)),
+        "Check the number of comma-separated fields.",
+    )
+    return pd.DataFrame(rows, columns=columns).map(str.strip)
+
+
+def actual_rows(label, ids, base):
+    raw = st.text_area(
+        label + " · CSV with ID header, one whole replicate per row",
+        ",".join(ids) + "\n" + ",".join(map(str, base)),
+        key="var_" + label + str(ids) + epoch,
+    )
+    header, *rows = csv.reader(io.StringIO(raw), strict=True)
+    d.require(
+        sorted(header) == sorted(ids)
+        and 1 <= len(rows) <= 500
+        and all((len(r) == len(ids) for r in rows)),
+        "Match all IDs once and supply 1–500 complete rows.",
+    )
+    data = d.finite(pd.DataFrame(rows, columns=header)[ids])
+    st.caption(f"Input totals before closure · {data.sum(1).round(5).tolist()}")
+    return d.close(data)
+
+
+def run():
+    n = st.number_input("Peak count", 2, 64, 4, key="Peak count" + epoch)
+    ids = [f"P{i + 1}" for i in range(n)]
+    with st.expander("01   Reference & measured sample", expanded=True):
+        st.caption(
+            "Use one common row per stable ID, in reference order. Enter removed for confirmed sample removal. Unknown or blank areas block analysis. Early = fixed fraction from 0 to 1. Width = Gaussian σ."
+        )
+        merged = st.checkbox(
+            "Contains merged or coeluting peaks",
+            key="Contains merged or coeluting peaks" + epoch,
+        )
+        if merged:
+            st.warning(
+                "Aggregate both profiles to identical groups first. Individual peak information is lost."
+            )
+            confirmed = st.checkbox(
+                "I confirm common grouping", key="I confirm common grouping" + epoch
+            )
+            allocated = st.checkbox(
+                "I confirm fixed early allocations for all mixed groups",
+                key="I confirm fixed early allocations for all mixed groups" + epoch,
+            )
+        data = table(
+            "Peak inputs",
+            ["ID", "Reference", "Measured", "Early", "RT", "Width", "RSD"],
+            "\n".join(
+                (
+                    f"{k},{100 / n},{100 / n},{int(i < n // 2)},{i + 1},0.22,1"
+                    for i, k in enumerate(ids)
+                )
+            ),
+            f"inputs{n}",
+        )
+        ids = data.ID.tolist()
+        d.require(
+            len(ids) == len(set(ids)) == n
+            and all((re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,23}", k) for k in ids)),
+            "Use unique IDs starting with a letter, up to 24 letters, digits, underscores or hyphens.",
+        )
+        if merged:
+            d.require(confirmed, "Confirm common groups before comparison.")
+        a = d.finite(data.Reference)
+        b = d.finite(data.Measured.replace("removed", "0"))
+        ref, sample = (d.close(a), d.close(b))
+        st.caption(
+            f"Raw totals · reference {a.sum():.8g}, measured {b.sum():.8g}. Each row vector is scaled by 100 / total."
+        )
+        partition = st.selectbox(
+            "Frozen reference partition",
+            ["Manual", "Count halves", "DS assignment", "Undefined"],
+            key="Frozen reference partition" + epoch,
+        )
+        middle = (
+            st.selectbox(
+                "Middle peak", ["Choose", "Early", "Late"], key="Middle peak" + epoch
+            )
+            if n % 2 and partition == "Count halves"
+            else None
+        )
+        early = d.partition(partition, data.Early, middle, merged)
+        resolution = st.slider(
+            "Schematic RT spacing multiplier",
+            0.1,
+            3.0,
+            1.0,
+            key="Schematic RT spacing multiplier" + epoch,
+        )
+        rt, width = (d.finite(data.RT), d.finite(data.Width))
+        d.require(
+            (abs(rt) <= 1000).all() and ((width >= 0.001) & (width <= 100)).all(),
+            "Use |RT| ≤ 1000 and σ between .001 and 100.",
+        )
+        st.caption(
+            "Display only. Reference order and areas remain fixed as curves overlap."
+        )
+    space = st.radio(
+        "Experiment",
+        [
+            "1 · Analytical variation",
+            "2 · Distribution shifts",
+            "3 · Depletion & transfer",
+        ],
+        horizontal=True,
+        key="Experiment" + epoch,
+    )
+    one = space.startswith("1")
+    mode = "Analytical"
+    enabled = True
+    if not one:
+        mode = st.selectbox(
+            "Change",
+            (
+                ["Direct target", "Global tilt", "Local factors", "PS model"]
+                if space.startswith("2")
+                else ["Local factors", "Transfer / compensate", "Direct target"]
+            ),
+            key="Change" + space + epoch,
+        )
+        c = st.columns(3)
+        start, end, step = [
+            col.number_input(
+                label, -100.0, 100.0, value, format="%.5f", key=label + epoch
+            )
+            for col, label, value in zip(c, ["Start", "End", "Step"], [0.0, 1.0, 0.25])
+        ]
+        ts = d.amplitudes(start, end, step)
+        enabled = st.toggle(
+            "Add analytical variability · six observations per scenario",
+            True,
+            key="noise" + epoch,
+        )
+        st.caption(
+            "Six observations describe this draw only. They are neither population bounds nor confidence intervals."
+        )
+    params = dict(
+        space=space,
+        mode=mode,
+        partition=partition,
+        middle=middle,
+        resolution=resolution,
+        merged=merged,
+    )
+    if not one:
+        params.update(start=start, end=end, step=step)
+    if mode == "PS model" or partition == "DS assignment":
+        st.warning(
+            "Assumed mapping may be wrong. Coelution and alternative site models can give the same profile. No unique inverse or assumed reagent effect."
+        )
+        sites = st.number_input("PS sites", 1, 10, 4, key="PS sites" + epoch)
+        names = d.states(sites)
+        st.caption(
+            "R = Rp, S = Sp. Order mapping rows by elution. Repeat a peak ID for coelution. Use site Δ for global, local or opposing changes. Rp(t) = Rp + t × Δ, Sp = 1 − Rp(t)."
+        )
+        site = table(
+            "Sites in bit order",
+            ["Rp", "Δ"],
+            "\n".join(["0.5,0.05"] + ["0.5,0"] * (sites - 1)),
+            f"sites{sites}",
+        )
+        d.require(len(site) == sites, "Supply one row per site.")
+        ds = table(
+            "DS map",
+            ["State", "Peak", "Early"],
+            "\n".join(
+                (
+                    f"{s},{ids[i * n // len(names)]},{int(i < len(names) // 2)}"
+                    for i, s in enumerate(names)
+                )
+            ),
+            str((sites, ids)),
+        )
+        mapping = [(s, ids.index(k), float(e)) for s, k, e in ds.values]
+        model = st.selectbox(
+            "Initial hypothesis",
+            ["Independent", "Prior split", "Equal split"],
+            key="Initial hypothesis" + epoch,
+        )
+
+        def chem(t, which=model):
+            return d.chemistry(ref, site.Rp, site["Δ"], t, mapping, which)
+
+        _, pred, w = chem(0)
+        if partition == "DS assignment":
+            early = w
+        mixed = any(
+            (len(set((e for _, j, e in mapping if j == i))) > 1 for i in range(n))
+        )
+        if len(names) > n:
+            st.warning("DS states share peaks. Within-peak detail is lost.")
+            if mixed and (
+                not st.checkbox(
+                    "Confirm frozen allocation for mixed DS groups",
+                    key="Confirm frozen allocation for mixed DS groups" + epoch,
+                )
+            ):
+                early = None
+        st.caption(
+            "Independent multiplies site probabilities. Split models anchor to the reference and reweight by shifted / initial DS probability. Compare hypotheses below to inspect assumption sensitivity."
+        )
+        probe = ts[-1] if mode == "PS model" else 0
+        st.dataframe(
+            pd.DataFrame(
+                {
+                    "Independent initial": pred,
+                    "Residual pp": pred - ref,
+                    **{
+                        m + " at " + str(probe): chem(probe, m)[0]
+                        for m in ["Independent", "Prior split", "Equal split"]
+                    },
+                },
+                index=ids,
+            )
+        )
+        params.update(mapping=mapping, sites=site.values.tolist(), hypothesis=model)
+    if merged and (not allocated):
+        early = None
+    if early is None:
+        st.info("S/R undefined without a confirmed reference partition.")
+    st.caption(
+        "S/R = total / (2 × early subtotal), undefined at zero early area. Overall Similarity = sum of matched minima in %. All comparisons use the fixed normalized reference. Empty statistics are undefined."
+    )
+    st.dataframe(
+        pd.DataFrame(
+            {
+                "Reference %": ref,
+                "Measured %": sample,
+                "Frozen early fraction": early if early is not None else np.nan,
+            },
+            index=ids,
+        )
+    )
+    if not one:
+        if mode == "PS model":
+            profiles = [chem(t)[0] for t in ts]
+        elif mode == "Global tilt":
+            st.caption(
+                "Factors = 1 + t × evenly spaced slopes from −1 to +1 in reference order."
+            )
+            profiles = [d.perturb(ref, mode, [], t) for t in ts]
+        else:
+            helptext = {
+                "Direct target": "Interpolate to a normalized target, t from 0 to 1. A single positive target gives an extreme profile.",
+                "Local factors": "Factors = 1 + t × slope. −1 removes at t=1, positive slopes enrich. Closure redistributes proportionally without specifying a receiver.",
+                "Transfer / compensate": "Signed percentage points per t. Balance donors and receivers to zero.",
+            }[mode]
+            st.caption(helptext)
+            v = table(
+                "Change vector",
+                ["ID", "Value"],
+                "\n".join(
+                    (
+                        f"{k},{(int(i == 0) if mode == 'Direct target' else -int(i == 0) + int(i == 1 and mode == 'Transfer / compensate'))}"
+                        for i, k in enumerate(ids)
+                    )
+                ),
+                str((mode, ids)),
+            )
+            d.require(sorted(v.ID) == sorted(ids), "Match every ID once.")
+            vals = d.finite(v.set_index("ID").loc[ids, "Value"])
+            profiles = [d.perturb(ref, mode, vals, t) for t in ts]
+            params["vector"] = vals.tolist()
+    if not enabled:
+        for key in list(st.session_state):
+            if key.startswith("var_"):
+                st.session_state[key] = st.session_state[key]
+    seed = 0
+    actual = None
+    rsd = np.zeros(n)
+    if enabled:
+        seed = st.number_input("Seed", 0, 2147483647, 42, key="var_seed" + epoch)
+        source = st.selectbox(
+            "Variation source",
+            ["Uniform RSD", "Per-peak RSD", "Whole rows"],
+            key="var_source" + epoch,
+        )
+        if source == "Whole rows":
+            st.caption(
+                "Space 1 uses supplied rows intact. Scenarios resample whole sample rows with replacement and apply their ratios to column means before closure. Dependence is retained through shared row selection, covariance can change after scaling."
+            )
+            if one:
+                refs = actual_rows("Reference replicates", ids, ref)
+            actual = actual_rows("Sample replicates", ids, sample)
+            samples = actual
+        else:
+            st.caption(
+                "Independent mean-one lognormal factors before closure. Target RSD (%) applies before normalization. Shared closure induces dependence and realized RSD can differ."
+            )
+            rsd = (
+                np.full(
+                    n,
+                    st.number_input(
+                        "Target RSD %", 0.0, 100.0, 1.0, key="var_target" + epoch
+                    ),
+                )
+                if source == "Uniform RSD"
+                else d.finite(data.RSD)
+            )
+            if one:
+                rng = np.random.default_rng(seed)
+                refs = d.draw(
+                    ref,
+                    rsd,
+                    st.number_input(
+                        "Reference count", 1, 500, 6, key="Reference count" + epoch
+                    ),
+                    rng,
+                )
+                samples = d.draw(
+                    sample,
+                    rsd,
+                    st.number_input(
+                        "Sample count", 1, 500, 6, key="Sample count" + epoch
+                    ),
+                    rng,
+                )
+        params.update(
+            seed=seed, source=source, target=rsd.tolist() if actual is None else None
+        )
+    if one:
+        params.update(reference_count=len(refs), sample_count=len(samples))
+    records = []
+    areas = []
+
+    def add(kind, scenario, rep, x, t=None):
+        sr, sim = d.scores(ref, x, early)
+        records.append([f"{kind} {scenario}.{rep}", kind, scenario, rep, t, sr, sim])
+        areas.append(x)
+
+    add("Reference", 0, 0, ref)
+    add("Measured", 0, 0, sample)
+    if one:
+        for kind, rows in [("Reference draw", refs), ("Sample draw", samples)]:
+            for j, x in enumerate(rows, 1):
+                add(kind, 0, j, x)
+    else:
+        for i, j, x in d.scenarios(profiles, enabled, rsd, seed, actual):
+            add("Draw" if j else "Theory", i + 1, j, x, ts[i])
+    results = pd.DataFrame(
+        records,
+        columns=[
+            "Point",
+            "Series",
+            "Scenario",
+            "Replicate",
+            "Amplitude",
+            "S/R",
+            "Similarity %",
+        ],
+    )
+    areas = np.array(areas)
+    st.subheader("Joint response")
+    st.dataframe(results.iloc[:2, [0, 5, 6]], hide_index=True)
+    if results["S/R"].notna().any():
+        fig = px.scatter(
+            results.sort_values("Series", ascending=False),
+            x="S/R",
+            y="Similarity %",
+            color="Series",
+            symbol="Series",
+            hover_name="Point",
+            hover_data=["Amplitude", "Replicate"],
+        )
+        fig.update_traces(marker_size=10)
+        st.plotly_chart(fig)
+        st.caption(
+            "Coincident points can overlap. Rows with undefined S/R appear only in the tables."
+        )
+    st.subheader("Observed ranges")
+    summaries = []
+    for col, kind in zip(
+        st.columns(results.Series[2:].nunique()), results.Series[2:].unique()
+    ):
+        idx = results.Series == kind
+        stats = pd.DataFrame(d.summary(areas[idx]), index=ids)
+        if one and actual is None:
+            stats.insert(0, "Target RSD", rsd)
+        col.write(f"{kind} · n={idx.sum()}")
+        col.dataframe(stats)
+        col.dataframe(
+            pd.DataFrame(
+                d.summary(results.loc[idx, ["S/R", "Similarity %"]].to_numpy()),
+                index=["S/R", "Similarity %"],
+            )
+        )
+        summaries.append(stats.assign(series=kind))
+    if not one and enabled:
+        st.caption(
+            "Pooled ranges include the sweep. Inspect realized RSD within each scenario below."
+        )
+        for i in range(len(ts)):
+            stats = pd.DataFrame(
+                d.summary(
+                    areas[(results.Series == "Draw") & (results.Scenario == i + 1)]
+                ),
+                index=ids,
+            )
+            if actual is None:
+                stats.insert(0, "Target RSD", rsd)
+            summaries.append(stats.assign(series=f"Scenario {i + 1}"))
+        st.dataframe(pd.concat(summaries[2:]))
+    if not one and enabled:
+        st.caption(
+            "Theory and draw means by scenario · a missing S/R propagates to its scenario mean."
+        )
+        comparison = []
+        for scenario, block in results.iloc[2:].groupby("Scenario"):
+            values = block[["S/R", "Similarity %"]].to_numpy()
+            comparison.append(
+                [scenario, block.Amplitude.iloc[0], *values[0], *values[1:].mean(0)]
+            )
+        st.dataframe(
+            pd.DataFrame(
+                comparison,
+                columns=[
+                    "Scenario",
+                    "Amplitude",
+                    "Theory S/R",
+                    "Theory similarity %",
+                    "Draw mean S/R",
+                    "Draw mean similarity %",
+                ],
+            ),
+            hide_index=True,
+        )
+    st.subheader("Chromatogram overlay")
+    extremes = []
+    for metric in ["Similarity %", "S/R"]:
+        y = results[metric].iloc[2:].dropna()
+        if len(y):
+            extremes.extend([int(y.idxmin()), int(y.idxmax())])
+    st.caption(
+        "Defaults show complete observed profiles at metric minima and maxima, first tie retained. Choose any rows to inspect."
+    )
+    selected = st.multiselect(
+        "Overlay points",
+        list(range(len(results))),
+        default=list(dict.fromkeys(extremes)),
+        format_func=lambda i: results.Point[i],
+        max_selections=8,
+        key="overlay" + str((extremes, len(results), mode)) + epoch,
+    )
+    fig = go.Figure()
+    for i in dict.fromkeys([0, 1] + selected):
+        x, y = d.trace(areas[i], rt, width, resolution)
+        fig.add_scatter(
+            x=x,
+            y=y,
+            name=results.Point[i],
+            mode="lines",
+            line=dict(dash="dash" if i == 1 else "solid"),
+        )
+    fig.update_layout(
+        xaxis_title="Schematic retention time", yaxis_title="Area density"
+    )
+    st.plotly_chart(fig)
+    delta = areas - ref
+    rel = np.divide(100 * delta, ref, out=np.full_like(delta, np.nan), where=ref > 0)
+    full = pd.concat(
+        [results]
+        + [
+            pd.DataFrame(arr, columns=[prefix + k for k in ids])
+            for prefix, arr in [
+                ("Area_", areas),
+                ("Change_pp_", delta),
+                ("Relative_%_", rel),
+            ]
+        ],
+        axis=1,
+    )
+    st.caption(
+        "Signed percentage-point and relative changes vs reference. Relative change undefined at reference zero."
+    )
+    st.dataframe(full, hide_index=True)
+    params.update(enabled=enabled, early=None if early is None else early.tolist())
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("results.csv", full.to_csv(index=False))
+        z.writestr("statistics.csv", pd.concat(summaries).to_csv(index_label="Peak"))
+        z.writestr(
+            "settings.json",
+            json.dumps(
+                dict(
+                    params,
+                    inputs=data.values.tolist(),
+                    columns=list(data.columns),
+                    actual=None if actual is None else actual.tolist(),
+                ),
+                indent=2,
+            ),
+        )
+    st.download_button(
+        "Download run", buf.getvalue(), "synthetic-run.zip", "application/zip"
+    )
+
+
+try:
+    run()
+except (ValueError, OverflowError, csv.Error) as exc:
+    st.error(
+        str(exc)
+        if isinstance(exc, d.InputError)
+        else "Check numeric entries, IDs and CSV layout. Unknown areas cannot be treated as zero."
+    )
