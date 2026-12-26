@@ -35,3 +35,11 @@ The browser script also verifies default metric extrema by reading complete down
 For the independent service select standalone/simulator.py and Python 3.11. The adjacent standalone/requirements.txt must match requirements-simulator.txt byte for byte. The launcher executes the fixed repository script in Streamlit's namespace on each rerun. Keep the root simulator.py, ds_core.py and export_notes.py together. Repeat the browser verification above against the standalone entry point by substituting standalone/simulator.py in the run command.
 
 Downloads retain schema 2 with an additive interpretation object containing named cautions and assumptions. README.txt renders the same messages. Keep all four ZIP members together. CSV columns and numeric definitions are unchanged.
+
+## Revision 4 verification
+
+Run python -m pytest -q test_simulator.py test_rock_r3.py with the independent synthetic checks beside simulator.py. Run the standalone browser check as above. The desktop flow also changes an early fraction, downloads pending and reconfirmed profiles, revokes grouping and changes an ID.
+
+Closure preserves inputs if their floating-point total is exactly 100. Transfers interpret each normalized area, coefficient and amplitude through its shortest round-trip decimal representation and evaluate the signed sum as an exact rational before converting back to floating point. Negative final amounts are rejected before conversion. No global peak cutoff is used. The separate coefficient-balance check is unchanged. Inputs are still parsed as binary floats, so decimal distinctions already lost during parsing cannot be recovered.
+
+Common grouping confirmation follows the ordered IDs and DS-to-peak assignments. Frozen allocation additionally follows the partition, early fractions, DS early labels, initial site probabilities and hypothesis. Withdrawing common confirmation invalidates its allocation. Display spacing, widths and noise settings do not enter these identities.

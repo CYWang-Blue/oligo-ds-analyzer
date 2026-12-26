@@ -280,3 +280,62 @@ def test_conditional_export_notes():
     analytical = interpretation(run)
     assert "six_draws" not in analytical["cautions"]
     assert "lognormal" in analytical["assumptions"]["noise"]
+
+
+@pytest.mark.parametrize("amount", [1e-200, 1e-30, 1e-12, 0.23, 0.45, 25.0, 99.0])
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_transfer_adjacent_amounts(amount, sign):
+    ref = d.close([amount, 100 - amount])
+
+    def move(v):
+        return d.perturb(ref, "Transfer / compensate", [-sign * v, sign * v], sign)
+
+    np.testing.assert_array_equal(move(amount), [0, 100])
+    assert 0 < move(np.nextafter(amount, 0.0))[0] < amount
+    with pytest.raises(d.InputError):
+        move(np.nextafter(amount, np.inf))
+
+
+def test_decimal_step_and_trace_peak():
+    out = d.perturb([0.3, 99.7, 1e-80], "Transfer / compensate", [-0.1, 0.1, 0], 3)
+    assert out[0] == 0 and out[2] == 1e-80
+    assert np.isfinite(d.scores(out, out, [0, 0, 1])[0])
+
+
+def test_edit_confirmation_scope():
+    ui = app()
+    for i in range(3):
+        ui.checkbox[i].check().run()
+    original = ui.text_area[0].value
+    ui.text_area[0].set_value(original.replace("0.22", "0.32")).run()
+    assert all(c.value for c in ui.checkbox)
+    changed = original.replace("25.0,1,1,", "25.0,0.5,1,")
+    assert changed != original
+    ui.text_area[0].set_value(changed).run()
+    assert ui.checkbox[1].value and not ui.checkbox[2].value
+    assert ui.dataframe[-1].value["S/R"].isna().all()
+    ui.checkbox[2].check().run()
+    assert ui.dataframe[-1].value["S/R"][0] == pytest.approx(50 / 37.5)
+    ui.text_area[0].set_value(changed.replace("P1,", "Other,")).run()
+    assert ui.error and not ui.checkbox[1].value and not ui.checkbox[2].value
+    ui.text_area[0].set_value(changed).run()
+    assert ui.error and not ui.checkbox[1].value
+
+
+def test_mapping_reconfirmation():
+    ui = app()
+    ui.selectbox[0].select("DS assignment").run()
+    raw = ui.text_area[-1].value.replace("RRRR,P1,1", "RRRR,P1,0")
+    ui.text_area[-1].set_value(raw).run()
+    for i in range(4):
+        ui.checkbox[i].check().run()
+    assert ui.dataframe[-1].value["S/R"].notna().all()
+    ui.text_area[-1].set_value(raw.replace("RRRS,P1,1", "RRRS,P1,0")).run()
+    assert (
+        ui.checkbox[1].value and not ui.checkbox[2].value and not ui.checkbox[3].value
+    )
+    assert ui.dataframe[-1].value["S/R"].isna().all()
+    ui.checkbox[2].check().run()
+    ui.checkbox[3].check().run()
+    ui.text_area[-1].set_value(raw.replace("RRRR,P1,0", "RRRR,P2,0")).run()
+    assert ui.error and not ui.checkbox[1].value and not ui.checkbox[2].value

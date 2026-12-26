@@ -71,6 +71,14 @@ def preserve_variation():
             st.session_state[key] = st.session_state[key]
 
 
+def confirm(label, name, assumptions):
+    # Compare immutable contents and rotate the widget even on A -> B -> A.
+    previous, generation = st.session_state.get(name, (None, 0))
+    generation += int(previous != assumptions)
+    st.session_state[name] = (assumptions, generation)
+    return st.checkbox(label, key=f"{name}_{generation}{epoch}")
+
+
 def run():
     n = st.number_input("Peak count", 2, 64, 4, key="Peak count" + epoch)
     ids = [f"P{i + 1}" for i in range(n)]
@@ -85,13 +93,6 @@ def run():
         if merged:
             st.warning(
                 "Aggregate both profiles to identical groups first. Individual peak information is lost."
-            )
-            confirmed = st.checkbox(
-                "I confirm common grouping", key="I confirm common grouping" + epoch
-            )
-            allocated = st.checkbox(
-                "I confirm fixed early allocations for all mixed groups",
-                key="I confirm fixed early allocations for all mixed groups" + epoch,
             )
         data = table(
             "Peak inputs",
@@ -110,9 +111,6 @@ def run():
             and all((re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,23}", k) for k in ids)),
             "Use unique IDs starting with a letter, up to 24 letters, digits, underscores or hyphens.",
         )
-        if merged and not confirmed:
-            preserve_variation()
-            d.require(confirmed, "Confirm common groups before comparison.")
         a = d.finite(data.Reference)
         b = d.finite(data.Measured.replace("removed", "0"))
         ref, sample = (d.close(a), d.close(b))
@@ -199,14 +197,17 @@ def run():
         middle=middle,
         resolution=resolution,
         merged=merged,
-        common_groups_confirmed=confirmed if merged else None,
-        merged_allocation_confirmed=allocated if merged else None,
+        common_groups_confirmed=None,
+        merged_allocation_confirmed=None,
         mixed_ds_confirmed=None,
         schema=2,
         ids=ids,
     )
     if not one:
         params.update(start=start, end=end, step=step, amplitudes=ts)
+    mapping = []
+    mixed = False
+    site_assumptions = None
     if mode == "PS model" or partition == "DS assignment":
         st.warning(
             "Assumed mapping may be wrong. Coelution and alternative site models can give the same profile. No unique inverse or assumed reagent effect."
@@ -257,13 +258,39 @@ def run():
         )
         if len(names) > n:
             st.warning("DS states share peaks. Within-peak detail is lost.")
-            if mixed:
-                params["mixed_ds_confirmed"] = st.checkbox(
-                    "Confirm frozen allocation for mixed DS groups",
-                    key="Confirm frozen allocation for mixed DS groups" + epoch,
-                )
-                if not params["mixed_ds_confirmed"]:
-                    early = None
+        site_assumptions = (model, tuple(d.finite(site.Rp)))
+    group = (tuple(ids), tuple((state, index) for state, index, _ in mapping))
+    allocation = (
+        group,
+        partition,
+        tuple(early) if early is not None else None,
+        tuple(mapping),
+        site_assumptions,
+    )
+    if merged:
+        confirmed = confirm("I confirm common grouping", "groups", group)
+        allocated = confirm(
+            "I confirm fixed early allocations for all mixed groups",
+            "allocation",
+            (allocation, confirmed),
+        )
+        params.update(
+            common_groups_confirmed=confirmed, merged_allocation_confirmed=allocated
+        )
+        if not confirmed:
+            preserve_variation()
+            raise d.InputError("Confirm common groups before comparison.")
+        if not allocated:
+            early = None
+    if mixed:
+        params["mixed_ds_confirmed"] = confirm(
+            "Confirm frozen allocation for mixed DS groups",
+            "ds_allocation",
+            (allocation, merged),
+        )
+        if not params["mixed_ds_confirmed"]:
+            early = None
+    if mapping:
         st.caption(
             "Independent multiplies site probabilities. Split models anchor to the reference and reweight by shifted / initial DS probability. Compare hypotheses below to inspect assumption sensitivity."
         )
@@ -282,8 +309,6 @@ def run():
             )
         )
         params.update(mapping=mapping, sites=site.values.tolist(), hypothesis=model)
-    if merged and (not allocated):
-        early = None
     if early is None:
         st.info("S/R undefined without a confirmed reference partition.")
     st.caption(
@@ -420,6 +445,7 @@ def run():
         ],
     )
     areas = np.array(areas)
+    st.caption(export_notes.SATURATION)
     st.subheader("Joint response")
     st.dataframe(results.iloc[:2, [0, 5, 6]], hide_index=True)
     if results["S/R"].notna().any():

@@ -1,6 +1,7 @@
 """Pure calculations for synthetic profiles. Areas in percent, fractions in [0,1]."""
 
 import itertools
+from fractions import Fraction
 import numpy as np
 
 
@@ -26,7 +27,8 @@ def close(x):
         (x >= 0).all() and (total > 0).all() and np.isfinite(total).all(),
         "Each profile needs nonnegative areas and a positive finite total.",
     )
-    return x / total * 100
+    # Avoid changing a representable area by one ULP on repeated closure.
+    return np.where(total == 100, x, x / total * 100)
 
 
 def scores(ref, x, early):
@@ -101,7 +103,17 @@ def perturb(ref, mode, v, t):
     v = finite(v)
     if mode == "Transfer / compensate":
         require(abs(v.sum()) < 1e-10, "Transfer coefficients must sum to zero.")
-        return close(a + t * v)
+        # Exact decimal arithmetic on the round-trip values avoids cancellation
+        # artifacts without imposing a minimum detectable area.
+        step = Fraction(str(float(t)))
+        changes = [Fraction(str(float(k))) for k in v]
+        areas = [Fraction(str(float(x))) + step * k for x, k in zip(a, changes)]
+        require(all(x >= 0 for x in areas), "Transfer exceeds available area.")
+        require(
+            all(x == 0 or float(x) > 0 for x in areas),
+            "Residual below floating-point range.",
+        )
+        return close([float(x) for x in areas])
     if mode == "Direct target":
         require(0 <= t <= 1, "Use 0 to 1 for interpolation.")
         return close((1 - t) * a + t * close(v))

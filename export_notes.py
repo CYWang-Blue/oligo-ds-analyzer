@@ -1,8 +1,16 @@
 """Interpretation shared by the machine-readable and plain-text exports."""
 
 
+SATURATION = (
+    "Check each peak change. Against four 25% peaks with P1/P2 early, "
+    "[0,33,33,34] and [0,28,30,42] both give 75% Similarity because each "
+    "matched minimum is capped at 25%. S/R changes from 50/33 to 50/28."
+)
+
+
 def interpretation(settings):
     cautions = {
+        "saturation": SATURATION,
         "scope": "Synthetic, non-confidential data only. Session calculations and downloads are exploratory. No product-quality inference.",
         "decision": "No acceptance criteria or comparability judgement. Different profiles can have identical scores.",
         "missing": "Unknown areas cannot be treated as zero. Only confirmed removal or known absence justifies assigning zero to a missing peak.",

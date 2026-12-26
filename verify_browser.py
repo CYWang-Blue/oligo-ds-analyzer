@@ -1,4 +1,4 @@
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import sync_playwright, expect
 import zipfile, csv, io, time, json, os
 from pathlib import Path
 
@@ -29,9 +29,11 @@ def check_whole(page, btn):
     page.get_by_text(
         "S/R undefined without a confirmed reference partition.", exact=True
     ).wait_for()
-    page.get_by_text(
+    allocation = page.get_by_text(
         "I confirm fixed early allocations for all mixed groups", exact=True
-    ).click()
+    )
+    expect(allocation).to_have_count(1, timeout=30000)
+    allocation.click()
     page.get_by_text(
         "S/R undefined without a confirmed reference partition.", exact=True
     ).wait_for(state="hidden")
@@ -78,6 +80,53 @@ def check_whole(page, btn):
             expected = [100 * by_id[k] / sum(raw) for k in cfg["ids"]]
             assert expected == closed == [float(row["Area_" + k]) for k in cfg["ids"]]
     print("Whole rows replay OK, 2 reference and 3 sample rows")
+    allocation = page.get_by_text(
+        "I confirm fixed early allocations for all mixed groups", exact=True
+    )
+    common = page.get_by_text("I confirm common grouping", exact=True)
+    missing = page.get_by_text(
+        "S/R undefined without a confirmed reference partition.", exact=True
+    )
+    blocked = page.get_by_text("Confirm common groups before comparison.", exact=True)
+    box = page.get_by_role("textbox", name="Peak inputs").first
+    edited = box.input_value().replace("25.0,1,1,", "25.0,0.5,1,")
+    box.fill(edited)
+    box.press("Control+Enter")
+    missing.wait_for()
+    for state in ["pending", "reconfirmed"]:
+        if state == "reconfirmed":
+            expect(allocation).to_have_count(1, timeout=30000)
+            allocation.click()
+            missing.wait_for(state="hidden")
+        page.locator('[data-testid="stStatusWidget"]').wait_for(state="hidden")
+        with page.expect_download() as info:
+            btn.click()
+        keep(info, state + ".zip")
+        with zipfile.ZipFile(info.value.path()) as z:
+            cfg = json.loads(z.read("settings.json"))
+            rows = list(csv.DictReader(io.StringIO(z.read("results.csv").decode())))
+        assert cfg["common_groups_confirmed"]
+        assert cfg["merged_allocation_confirmed"] == (state == "reconfirmed")
+        if state == "pending":
+            assert cfg["early"] is None and all(r["S/R"] == "" for r in rows)
+        else:
+            assert (
+                cfg["early"] == [0.5, 1, 0, 0]
+                and abs(float(rows[0]["S/R"]) - 50 / 37.5) < 1e-10
+            )
+    common.click()
+    blocked.wait_for()
+    btn.wait_for(state="hidden")
+    common.click()
+    missing.wait_for()
+    expect(allocation).to_have_count(1, timeout=30000)
+    allocation.click()
+    missing.wait_for(state="hidden")
+    box.fill(edited.replace("P1,", "Other,"))
+    box.press("Control+Enter")
+    blocked.wait_for()
+    btn.wait_for(state="hidden")
+    print("Early edit, undefined and reconfirmed ZIPs, revocation and changed ID OK")
 
 
 with sync_playwright() as p:
