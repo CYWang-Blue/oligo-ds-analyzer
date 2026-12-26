@@ -11,6 +11,7 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 import ds_core as d
+import export_notes
 
 st.set_page_config(page_title="DS Profile Simulator", layout="wide")
 st.title("DS Profile Simulator · v1")
@@ -543,8 +544,10 @@ def run():
     )
     st.dataframe(full, hide_index=True)
     params.update(enabled=enabled, early=None if early is None else early.tolist())
+    params["interpretation"] = export_notes.interpretation(params)
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("README.txt", export_notes.readme(params["interpretation"]))
         z.writestr("results.csv", full.to_csv(index=False))
         z.writestr("statistics.csv", pd.concat(summaries).to_csv(index_label="Peak"))
         z.writestr(

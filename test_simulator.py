@@ -244,3 +244,39 @@ def test_pending_group_keeps_variation():
     ui.checkbox[1].check().run()
     assert ui.selectbox[-1].value == "Whole rows"
     assert len(ui.dataframe[-1].value) == 5
+
+
+def test_standalone_dependencies():
+    from pathlib import Path
+
+    root = Path(__file__).resolve().parent
+    assert (root / "standalone/requirements.txt").read_bytes() == (
+        root / "requirements-simulator.txt"
+    ).read_bytes()
+
+
+def test_standalone_session():
+    ui = AppTest.from_file("standalone/simulator.py", default_timeout=60).run()
+    assert not ui.exception and len(ui.dataframe[-1].value) == 14
+    ui.radio[0].set_value(ui.radio[0].options[2]).run()
+    assert not ui.exception and len(ui.dataframe[-1].value) == 37
+    ui.button[0].click().run()
+    assert not ui.exception and len(ui.dataframe[-1].value) == 14
+
+
+def test_conditional_export_notes():
+    from export_notes import interpretation, readme
+
+    run = dict(mode="PS model", mapping=[], early=None, enabled=False, merged=True)
+    off = interpretation(run)
+    assert "Theory only" in readme(off)
+    assert {"chemistry", "unallocated", "grouping"} <= off["cautions"].keys()
+    assert "six_draws" not in off["cautions"]
+    run.update(enabled=True, source="Whole rows", early=[1, 0])
+    on = interpretation(run)
+    assert "resampled with replacement" in on["assumptions"]["noise"]
+    assert "six_draws" in on["cautions"] and "unallocated" not in on["cautions"]
+    run.update(mode="Analytical", source="Per-peak RSD", merged=False)
+    analytical = interpretation(run)
+    assert "six_draws" not in analytical["cautions"]
+    assert "lognormal" in analytical["assumptions"]["noise"]

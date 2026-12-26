@@ -29,3 +29,9 @@ Independent state weights multiply the selected Rp or Sp probabilities. Mapping 
 The tested environment uses Python 3.11 and the pinned simulator dependencies. NumPy 2 or newer supplies trapezoid. Each sampled unit Gaussian is divided by its trapezoidal integral on the combined display grid before multiplication by area. This corrects quadrature drift from unequal spacing where different widths overlap. The discrete integral is a display invariant. The drawing can still hide narrow peaks when zoomed out.
 
 The browser script also verifies default metric extrema by reading complete downloaded rows, then exercises merged whole-row replay on desktop. Set EVIDENCE_DIR to an existing empty local directory to retain the synthetic downloads only during verification. Run the browser script after the server health endpoint returns ok. A nonzero independent residual above numerical roundoff (absolute 1e-10 pp) prompts inspection. This is a floating-point display tolerance.
+
+## Revision 3 standalone verification
+
+For the independent service select standalone/simulator.py and Python 3.11. The adjacent standalone/requirements.txt must match requirements-simulator.txt byte for byte. The launcher executes the fixed repository script in Streamlit's namespace on each rerun. Keep the root simulator.py, ds_core.py and export_notes.py together. Repeat the browser verification above against the standalone entry point by substituting standalone/simulator.py in the run command.
+
+Downloads retain schema 2 with an additive interpretation object containing named cautions and assumptions. README.txt renders the same messages. Keep all four ZIP members together. CSV columns and numeric definitions are unchanged.

@@ -3,6 +3,20 @@ import zipfile, csv, io, time, json, os
 from pathlib import Path
 
 
+def check_notes(z, cfg):
+    notes = cfg["interpretation"]
+    text = z.read("README.txt").decode()
+    assert all(v in text for section in notes.values() for v in section.values())
+    assert "Synthetic, non-confidential" in text and "No acceptance criteria" in text
+    assert "Unknown areas" in text and "confirmed reference partition" in text
+    assert "Closure couples" in text
+    if cfg["merged"]:
+        assert "Individual peak information is lost" in text
+        assert "normalized intact" in text and "six_draws" not in notes["cautions"]
+    else:
+        assert "lognormal" in text and "nor confidence intervals" in text
+
+
 def keep(info, name):
     if os.environ.get("EVIDENCE_DIR"):
         info.value.save_as(Path(os.environ["EVIDENCE_DIR"]) / name)
@@ -47,6 +61,7 @@ def check_whole(page, btn):
     keep(info, "whole.zip")
     with zipfile.ZipFile(info.value.path()) as z:
         cfg = json.loads(z.read("settings.json"))
+        check_notes(z, cfg)
         rows = list(csv.DictReader(io.StringIO(z.read("results.csv").decode())))
     assert cfg["common_groups_confirmed"] and cfg["merged_allocation_confirmed"]
     assert cfg["early"] == [1, 1, 0, 0] and cfg["partition"] == "Manual"
@@ -88,6 +103,7 @@ with sync_playwright() as p:
         rows = list(csv.DictReader(io.StringIO(z.read("results.csv").decode())))
         print(z.namelist(), len(rows))
         cfg = json.loads(z.read("settings.json"))
+        check_notes(z, cfg)
         assert cfg["amplitudes"] == [0, 0.25, 0.5, 0.75, 1] and cfg["vector"] == [
             -1,
             0,
