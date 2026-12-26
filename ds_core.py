@@ -52,8 +52,21 @@ def scores(ref, x, early):
     overlap = np.minimum(a, b).sum()
     if early is None:
         return np.nan, overlap
-    subtotal = b @ finite(early)
-    return (50 / subtotal if subtotal else np.nan), overlap
+    weights = finite(early)
+    subtotal = b @ weights
+    if subtotal == 0:
+        require(
+            not np.any((b > 0) & (weights > 0)),
+            "Positive early area is outside the supported numeric range.",
+        )
+        return np.nan, overlap
+    # Converting the scalar to Python float avoids NumPy overflow warnings.
+    ratio = 50 / float(subtotal)
+    require(
+        np.isfinite(ratio),
+        "S/R is outside the supported numeric range. The early area is positive. Check the input scale and allocation.",
+    )
+    return ratio, overlap
 
 
 def partition(mode, manual, middle, merged):
@@ -121,7 +134,10 @@ def number(value):
     if isinstance(value, Fraction):
         return value
     text = str(value).strip()
-    require(len(text) <= 128, "Use at most 128 characters per number.")
+    # Decimal weights have at most 128 digits and exponent magnitude 400.
+    # Aligning 64 of them needs <=930 digits, hence <2048 for a signed ratio.
+    limit = 2048 if "/" in text else 128
+    require(len(text) <= limit, f"Use at most {limit} characters per number.")
     try:
         if "/" in text:
             return Fraction(text)
@@ -262,10 +278,17 @@ def scenarios(profiles, enabled, rsd, seed, actual=None):
                     np.all((mean > 0) | (x == 0)),
                     "Cannot infer variability for an unobserved peak.",
                 )
-                rows = float_close(
-                    x
-                    * actual[rng.integers(len(actual), size=6)]
-                    / np.where(mean, mean, 1)
-                )
+                indices = rng.integers(len(actual), size=6)
+                selected = actual[indices]
+                compatible = np.any((selected > 0) & (np.asarray(x) > 0), axis=1)
+                if not compatible.all():
+                    first = int(np.flatnonzero(~compatible)[0])
+                    raise InputError(
+                        f"Scenario {i+1}, draw {first+1}: selected replicate row {indices[first]+1} "
+                        "is incompatible with the theoretical profile. No peak is positive in both. "
+                        "Check peak IDs and replicate coverage, or disable variation for theory only. "
+                        "No replacement draw was made."
+                    )
+                rows = float_close(x * selected / np.where(mean, mean, 1))
             for j, row in enumerate(rows, 1):
                 yield i, j, row

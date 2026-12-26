@@ -15,7 +15,18 @@ for name, expected in files.items():
     with ZipFile(directory / name) as z:
         assert sorted(z.namelist()) == sorted(expected), name
         for key, digest in expected.items():
-            assert hashlib.sha256(z.read(key)).hexdigest() == digest, (name, key)
+            payload = z.read(key)
+            if key == "settings.json":
+                baseline = json.loads(payload)
+                for field in ["reference_replicates", "sample_replicates"]:
+                    if field in baseline:
+                        entry = baseline[field]
+                        text = entry.pop("input_text_rows")
+                        assert [[float(x) for x in row] for row in text] == entry[
+                            "input_rows"
+                        ]
+                payload = json.dumps(baseline, indent=2).encode()
+            assert hashlib.sha256(payload).hexdigest() == digest, (name, key)
         cfg = json.loads(z.read("settings.json"))
         rows = list(csv.DictReader(io.StringIO(z.read("results.csv").decode())))
     ids = cfg["ids"]
@@ -42,4 +53,8 @@ for name, expected in files.items():
         for r, t in zip(theories, map(F, cfg["exact_amplitudes"]), strict=True):
             for k, x, v in zip(ids, ref, changes, strict=True):
                 assert float(r["Area_" + k]) == float(x + t * v)
-    print(name, len(rows), "rows, four R5 members identical, metric replay OK")
+    print(
+        name,
+        len(rows),
+        "rows, R5 CSV/README bytes and original settings verified, metric replay OK",
+    )

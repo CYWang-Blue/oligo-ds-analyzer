@@ -39,7 +39,7 @@ run originals sha256sum -c verification/external.sha256
 run preflight python verification/preflight.py
 run dependencies uv pip check --python "$(command -v python)"
 run regression python -m pytest -q -p no:cacheprovider test_simulator.py test_rock_r3.py test_rock_r4.py test_rock_r5.py
-run oracle python -m pytest -q -p no:cacheprovider verification/test_contract.py
+run oracle python -m pytest -q -p no:cacheprovider verification/test_contract.py test_limits.py
 run port python -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",8501))'
 python -m streamlit run standalone/simulator.py --server.address 127.0.0.1 --server.port 8501 --server.headless true --browser.gatherUsageStats false > "$out/service.log" 2>&1 &
 pid=$!

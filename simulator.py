@@ -59,6 +59,7 @@ def actual_rows(label, ids, base):
     return closed, dict(
         input_ids=header,
         input_rows=d.finite(rows).tolist(),
+        input_text_rows=rows,
         normalized_ids=ids,
         normalized_percent=closed.tolist(),
     )
@@ -261,11 +262,13 @@ def run():
             )
         if partition == "DS assignment":
             early = w
-        mixed = any(
+        mixed = any(0 < fraction < 1 for _, _, fraction in mapping) or any(
             (len(set((e for _, j, e in mapping if j == i))) > 1 for i in range(n))
         )
         if len(names) > n:
-            st.warning("DS states share peaks. Within-peak detail is lost.")
+            st.warning(
+                "DS states share modeled peaks. Within-peak detail is lost. This hypothesis does not establish observed common grouping."
+            )
         site_assumptions = (model, tuple(d.finite(site.Rp)))
     group = (tuple(ids), tuple((state, index) for state, index, _ in mapping))
     allocation = (
@@ -613,6 +616,7 @@ def run():
                     extreme_points=[results.Point[i] for i in dict.fromkeys(extremes)],
                 ),
                 indent=2,
+                allow_nan=False,
             ),
         )
     st.download_button(
@@ -621,8 +625,13 @@ def run():
 
 
 try:
-    run()
-except (ValueError, OverflowError, csv.Error) as exc:
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        run()
+except (FloatingPointError, OverflowError):
+    st.error(
+        "Calculation outside the supported numeric range. Check input magnitudes and allocations."
+    )
+except (ValueError, csv.Error) as exc:
     st.error(
         str(exc)
         if isinstance(exc, d.InputError)

@@ -20,3 +20,9 @@ Retain the R3 transfer and confirmation failures in test_rock_r3.py, R4 normaliz
 A different reviewer derives their own oracle from requirements before inspecting the implementation, diff and existing tests. Record their identity by role, revision, separate evidence, coverage, open cases and decision. A green script is developer evidence only. Route scientific assumption changes for domain review before adoption. Request milestone review only at major checkpoints. Never infer publication approval from either result.
 
 The static screen checks a small set of direct calls and the trusted launcher. Review the fixed exec target and all imported code manually. This is no vulnerability scan. Peak resident memory covers one local server process, excluding browsers and other processes. No shared-host capacity, deployment, authentication, retention or physical-device assurance follows.
+
+## Baseline and failure records
+
+The preserved R5 manifest covers 28 members in seven archives. Verify the original settings after checking the additive input_text_rows against numeric input_rows and removing only that field for comparison. All CSV and README bytes must match. The replay also derives both metrics from exported rows. The separate raw-text test uses an integer above the binary64 exact integer range.
+
+Run test_limits.py for the numeric-range, incompatible-support, long fraction, input fidelity and cross-boundary cases. Retain the original tests and attach pre-fix and post-fix logs to the review record. Run verification/test_contract.py separately when changing the harness. Its Streamlit paths resolve from the test file directory. A missing script is a harness failure. Keep reviewer statements and developer-generated logs in separate sections, each scoped to its tested revision.

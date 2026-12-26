@@ -28,3 +28,9 @@ When a peak ID or DS assignment changes, confirm the new common grouping. An all
 Transfer coefficients are signed percentage points per amplitude unit. The entries must balance exactly. Both profiles are normalized separately from their decimal fields. The exact-reference table shows the fractions used for transfers. For raw weights 1 and 2, moving all of P1 to P2 at amplitude 1 requires -100/3 and 100/3. A finite decimal below the exact amount leaves a real residual. A decimal above it is rejected, even when both look identical at display precision. For raw 23 and 9977 use -0.23 and 0.23.
 
 Use vector_input in ID order for transfer replay. The numeric vector and CSV columns are approximations. Check exact_reference_percent and exact_amplitudes for the rational reference and sweep. Use start, end and step to restore the controls. No extra digits lost by a browser numeric control can be recovered. For precise coefficients use the text fields.
+
+## Numeric and grouping limits
+
+Use input_text_rows with input_ids for lossless replay of whole-row numeric fields. input_rows and normalized_percent remain floating approximations. The application may reject unsupported numeric ranges, including positive early subtotals that produce S/R beyond the floating range. Zero or unconfirmed early area still yields an undefined score. Decimal tokens retain the 128-character bound. Signed integer fractions can use up to 2048 characters so exact normalized references can be copied.
+
+Resampling stops when a selected row has no positive peak in common with its theoretical profile. Check ID alignment and replicate coverage or choose theory only. No redraw is performed. Modeled coelution does not establish an observed merge. Confirm mixed DS allocations, including uniform fractional early assignments, before interpreting S/R. Confirm actual observed common grouping separately.
