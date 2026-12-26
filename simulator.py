@@ -113,7 +113,11 @@ def run():
         )
         a = d.finite(data.Reference)
         b = d.finite(data.Measured.replace("removed", "0"))
-        ref, sample = (d.close(a), d.close(b))
+        reference_exact = d.exact_percent(data.Reference)
+        ref = d.as_percent_float(reference_exact)
+        sample = d.as_percent_float(
+            d.exact_percent(data.Measured.replace("removed", "0"))
+        )
         st.caption(
             f"Raw totals · reference {a.sum():.8g}, measured {b.sum():.8g}. Each row vector is scaled by 100 / total."
         )
@@ -181,7 +185,11 @@ def run():
             )
             for col, label, value in zip(c, ["Start", "End", "Step"], [0.0, 1.0, 0.25])
         ]
-        ts = d.amplitudes(start, end, step)
+        if mode == "Transfer / compensate":
+            steps = d.transfer_steps(start, end, step)
+            ts = list(map(float, steps))
+        else:
+            ts = d.amplitudes(start, end, step)
         enabled = st.toggle(
             "Add analytical variability · six observations per scenario",
             True,
@@ -351,9 +359,27 @@ def run():
                 str((mode, ids)),
             )
             d.require(sorted(v.ID) == sorted(ids), "Match every ID once.")
-            vals = d.finite(v.set_index("ID").loc[ids, "Value"])
-            profiles = [d.perturb(ref, mode, vals, t) for t in ts]
-            params["vector"] = vals.tolist()
+            values = v.set_index("ID").loc[ids, "Value"].tolist()
+            if mode == "Transfer / compensate":
+                st.info(export_notes.TRANSFER)
+                st.dataframe(
+                    pd.DataFrame(
+                        {"Exact reference %": list(map(str, reference_exact))},
+                        index=ids,
+                    )
+                )
+                changes = tuple(map(d.number, values))
+                profiles = [d.transfer(reference_exact, changes, t) for t in steps]
+                params.update(
+                    vector=list(map(float, changes)),
+                    vector_input=values,
+                    exact_amplitudes=list(map(str, steps)),
+                    exact_reference_percent=list(map(str, reference_exact)),
+                )
+            else:
+                vals = d.finite(values)
+                profiles = [d.perturb(ref, mode, vals, t) for t in ts]
+                params["vector"] = vals.tolist()
     if not enabled:
         preserve_variation()
     seed = 0

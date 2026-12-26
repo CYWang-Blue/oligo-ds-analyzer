@@ -339,3 +339,55 @@ def test_mapping_reconfirmation():
     ui.checkbox[3].check().run()
     ui.text_area[-1].set_value(raw.replace("RRRR,P1,0", "RRRR,P2,0")).run()
     assert ui.error and not ui.checkbox[1].value and not ui.checkbox[2].value
+
+
+@pytest.mark.parametrize(
+    "raw,pp",
+    [
+        ([".2300", "64.180", "35.59"], ".23"),
+        (["23", "9977"], ".23"),
+        ([".02", "64.07", "35.91"], ".02"),
+        (["1", "2"], "100/3"),
+        (["1.000"] * 12, "25/3"),
+        (["1e-2", "2.00", "0.99"], "1/3"),
+    ],
+)
+@pytest.mark.parametrize("sign", [-1, 1])
+def test_exact_normalization(raw, pp, sign):
+    percent = d.exact_percent(raw)
+    assert percent[0] == d.number(pp)
+    for _ in range(10):
+        assert percent == d.exact_percent(percent)
+    amount = sign * percent[0]
+    out = d.transfer(percent, [-amount, amount] + [0] * (len(raw) - 2), sign)
+    assert out[0] == 0
+    sr, sim = d.scores(d.as_percent_float(percent), out, [1] + [0] * (len(raw) - 1))
+    assert np.isnan(sr) and sim == pytest.approx(100 - float(percent[0]))
+
+
+def test_literal_precision():
+    p = d.exact_percent(["1", "2"])
+    low = d.number("33.33333333333333333333")
+    assert d.transfer(p, [-low, low], 1)[0] > 0
+    high = d.number("33.33333333333333333334")
+    with pytest.raises(d.InputError):
+        d.transfer(p, [-high, high], 1)
+    with pytest.raises(d.InputError):
+        d.transfer(p, [-low, high], 1)
+    assert d.transfer_steps(-0.3, 0.3, 0.1)[3] == 0
+    assert d.transfer_steps(0.1, 0.3, 0.1)[-1] == d.number(".3")
+    for bad in ("1/0", "nan", "1e999999"):
+        with pytest.raises(d.InputError):
+            d.number(bad)
+
+
+def test_exact_fraction_entry():
+    ui = AppTest.from_file("standalone/simulator.py", default_timeout=60).run()
+    ui.number_input[0].set_value(2).run()
+    ui.text_area[0].set_value("P1,1,2,1,1,.2,1\nP2,2,5,0,2,.2,1").run()
+    ui.radio[0].set_value(ui.radio[0].options[2]).run()
+    ui.selectbox[1].select("Transfer / compensate").run()
+    ui.text_area[-1].set_value("P2,100/3\nP1,-100/3").run()
+    assert not ui.exception and not ui.error
+    row = ui.dataframe[-1].value.iloc[-7]
+    assert row.Area_P1 == 0 and np.isnan(row["S/R"])

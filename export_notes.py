@@ -1,5 +1,12 @@
 """Interpretation shared by the machine-readable and plain-text exports."""
 
+TRANSFER = (
+    "Decimal transfers mean exactly the typed percentage points per amplitude unit. "
+    "Displayed percentages and CSV numbers are floating approximations. For full transfer at t=1, "
+    "copy the exact reference fraction with opposite signs, e.g. -100/3 and 100/3. "
+    "Use vector_input for replay. A rounded decimal may leave a trace or exceed the available area."
+)
+
 
 SATURATION = (
     "Check each peak change. Against four 25% peaks with P1/P2 early, "
@@ -34,6 +41,8 @@ def interpretation(settings):
         cautions["chemistry"] = (
             "Site and mapping assumptions are hypotheses. A residual cannot identify a unique cause. Coelution hides individual state contributions."
         )
+    if settings["mode"] == "Transfer / compensate":
+        assumptions["transfer"] = TRANSFER
     if settings["mode"] == "Local factors":
         assumptions["redistribution"] = (
             "Factors scale areas before closure. Removal does not identify a receiver."

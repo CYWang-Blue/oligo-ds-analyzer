@@ -1,6 +1,7 @@
 """Pure calculations for synthetic profiles. Areas in percent, fractions in [0,1]."""
 
 import itertools
+from decimal import Decimal, InvalidOperation
 from fractions import Fraction
 import numpy as np
 
@@ -21,6 +22,21 @@ def finite(x):
 
 
 def close(x):
+    """Normalize a raw vector once. Keep exact_percent for subsequent exact work."""
+    if np.ndim(x) == 1:
+        values = finite(x)
+        if (
+            (values >= 0).all()
+            and values.sum() == 100
+            and np.asarray(x).dtype.kind in "fiu"
+        ):
+            return values.copy()
+        return as_percent_float(exact_percent(x))
+    return float_close(x)
+
+
+def float_close(x):
+    """R4 floating closure for simulated measurements and metric calculations."""
     x = finite(x)
     total = x.sum(axis=-1, keepdims=True)
     require(
@@ -32,7 +48,7 @@ def close(x):
 
 
 def scores(ref, x, early):
-    a, b = close(ref), close(x)
+    a, b = float_close(ref), float_close(x)
     overlap = np.minimum(a, b).sum()
     if early is None:
         return np.nan, overlap
@@ -78,7 +94,9 @@ def draw(x, rsd, n, rng):
     cv = finite(rsd) / 100
     require((cv >= 0).all() and (cv <= 1).all(), "Use target RSD from 0 to 100%.")
     sigma = np.sqrt(np.log1p(cv**2))
-    return close(close(x) * rng.lognormal(-(sigma**2) / 2, sigma, (n, len(x))))
+    return float_close(
+        float_close(x) * rng.lognormal(-(sigma**2) / 2, sigma, (n, len(x)))
+    )
 
 
 def summary(rows):
@@ -98,30 +116,84 @@ def summary(rows):
     )
 
 
-def perturb(ref, mode, v, t):
-    a = close(ref)
-    v = finite(v)
-    if mode == "Transfer / compensate":
-        require(abs(v.sum()) < 1e-10, "Transfer coefficients must sum to zero.")
-        # Exact decimal arithmetic on the round-trip values avoids cancellation
-        # artifacts without imposing a minimum detectable area.
-        step = Fraction(str(float(t)))
-        changes = [Fraction(str(float(k))) for k in v]
-        areas = [Fraction(str(float(x))) + step * k for x, k in zip(a, changes)]
-        require(all(x >= 0 for x in areas), "Transfer exceeds available area.")
+def number(value):
+    """Bound input size before constructing integers from decimal exponents."""
+    if isinstance(value, Fraction):
+        return value
+    text = str(value).strip()
+    require(len(text) <= 128, "Use at most 128 characters per number.")
+    try:
+        if "/" in text:
+            return Fraction(text)
+        decimal = Decimal(text)
         require(
-            all(x == 0 or float(x) > 0 for x in areas),
-            "Residual below floating-point range.",
+            decimal.is_finite() and abs(decimal.as_tuple().exponent) <= 400,
+            "Use finite decimals with exponent between -400 and 400.",
         )
-        return close([float(x) for x in areas])
+        return Fraction(decimal)
+    except (InvalidOperation, ZeroDivisionError, ValueError):
+        raise InputError(
+            "Enter a finite decimal or integer fraction with nonzero denominator."
+        ) from None
+
+
+def exact_percent(raw):
+    weights = tuple(map(number, raw))
+    total = sum(weights)
+    require(
+        total > 0 and min(weights) >= 0,
+        "Require nonnegative areas and a positive total.",
+    )
+    return tuple(100 * w / total for w in weights)
+
+
+def as_percent_float(areas):
+    require(all(x >= 0 for x in areas), "Transfer exceeds available area.")
+    out = np.array(areas, dtype=float)
+    require(
+        all(x == 0 or f > 0 for x, f in zip(areas, out)),
+        "Residual below floating-point range.",
+    )
+    return out
+
+
+def transfer(percent, changes, t):
+    require(
+        len(percent) == len(changes) and sum(changes) == 0,
+        "Transfer coefficients must sum to zero.",
+    )
+    step = number(t)
+    return as_percent_float([x + step * k for x, k in zip(percent, changes)])
+
+
+def perturb(ref, mode, v, t):
+    if mode == "Transfer / compensate":
+        # Numeric callers can supply already closed, representable percentages.
+        # The UI uses exact_percent on the original text, before any float cast.
+        if np.asarray(ref).dtype.kind in "fiu" and finite(ref).sum() == 100:
+            percent = tuple(map(number, ref))
+        else:
+            percent = exact_percent(ref)
+        return transfer(percent, tuple(map(number, v)), t)
+    a = float_close(ref)
+    v = finite(v)
     if mode == "Direct target":
         require(0 <= t <= 1, "Use 0 to 1 for interpolation.")
-        return close((1 - t) * a + t * close(v))
+        return float_close((1 - t) * a + t * float_close(v))
     if mode == "Global tilt":
         v = np.linspace(-1, 1, len(a))
     factors = 1 + t * v
     require((factors >= 0).all(), "Negative factor. Reduce amplitude.")
-    return close(a * factors)
+    return float_close(a * factors)
+
+
+def transfer_steps(start, end, step):
+    start, end, step = map(number, (start, end, step))
+    require(
+        step > 0 and end >= start and (end - start) // step < 100,
+        "Use increasing bounds, positive step and at most 100 scenarios.",
+    )
+    return [start + i * step for i in range(1 + (end - start) // step)]
 
 
 def amplitudes(start, end, step):
@@ -165,16 +237,16 @@ def chemistry(ref, p, delta, t, mapping, model):
 
     prior = mass(p)
     require((pool(prior) > 0).all(), "Initial site probabilities too extreme.")
-    predicted = close(pool(prior))
+    predicted = float_close(pool(prior))
     weights = pool(prior * e) / pool(prior)
     shifted = mass(q)
     if model != "Independent":
         # Conditional hypotheses scale DS masses within each observed peak.
         h = prior if model == "Prior split" else np.ones(len(ix))
-        initial = close(ref)[list(ix)] * h / pool(h)[list(ix)]
+        initial = float_close(ref)[list(ix)] * h / pool(h)[list(ix)]
         weights = pool(h * e) / pool(h)
         shifted = initial * shifted / prior
-    return close(pool(shifted)), predicted, weights
+    return float_close(pool(shifted)), predicted, weights
 
 
 def scenarios(profiles, enabled, rsd, seed, actual=None):
@@ -190,7 +262,7 @@ def scenarios(profiles, enabled, rsd, seed, actual=None):
                     np.all((mean > 0) | (x == 0)),
                     "Cannot infer variability for an unobserved peak.",
                 )
-                rows = close(
+                rows = float_close(
                     x
                     * actual[rng.integers(len(actual), size=6)]
                     / np.where(mean, mean, 1)
