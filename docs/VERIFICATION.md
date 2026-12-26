@@ -1,0 +1,22 @@
+# Local verification v1
+
+Run from a clean Linux checkout with Python 3.11, uv, curl, sha256sum and Chromium at /usr/bin/chromium. Install the standalone requirements, pytest 9.2.0 and Playwright 1.66.1 in an isolated environment. BROWSER_PYTHON can point to a separate interpreter with Playwright. Keep port 8501 free.
+
+```sh
+python -m pip install -r standalone/requirements.txt pytest==9.2.0 playwright==1.66.1
+bash verify.sh ../evidence-new
+```
+
+Use a new evidence directory each time. Check status.txt, including overall exit code. Missing stages or a nonzero exit mean incomplete verification. Keep failure logs private until sanitized. The script validates immutable review tests and pinned dependencies, runs the regression suite and developer oracle separately, starts the standalone launcher on loopback, tests Chromium at 1366 and 390 pixels, exercises full and trace transfers and checks seven synthetic exports. It stops its own server. Raw ZIP timestamps can differ. The R5 manifest checks each decompressed member. Update a baseline only after explaining the differences and reviewing the change. Do not regenerate it from an unexplained failure.
+
+## Development cycle
+
+Use REVIEW_TEMPLATE.md for each change. Start with the specification and verification/ORACLE.md. Record predictions before inspecting the implementation. Review the candidate diff against the last accepted version, including the tests, for correlated errors and blind spots. Seek a counterexample that would pass the current suite. Reproduce each defect on the old version, preserve external tests byte for byte and add separate regression cases. Fix it locally and rerun the complete command. Repeat for ordinary defects without waiting for milestone approval.
+
+Retain the R3 transfer and confirmation failures in test_rock_r3.py, R4 normalization failures in test_rock_r4.py and scaled transfers and independent overlap checks in test_rock_r5.py. Preserve test_simulator.py for reset, missing values, grouping, covariance and toggle regressions. Add tests in separate files and include them in the runner. Extend peak counts, raw totals, decimal precision, cross-group assignments, irrelevant edits, repeated toggles and replay.
+
+## Independent counterexample review
+
+A different reviewer derives their own oracle from requirements before inspecting the implementation, diff and existing tests. Record their identity by role, revision, separate evidence, coverage, open cases and decision. A green script is developer evidence only. Route scientific assumption changes for domain review before adoption. Request milestone review only at major checkpoints. Never infer publication approval from either result.
+
+The static screen checks a small set of direct calls and the trusted launcher. Review the fixed exec target and all imported code manually. This is no vulnerability scan. Peak resident memory covers one local server process, excluding browsers and other processes. No shared-host capacity, deployment, authentication, retention or physical-device assurance follows.
