@@ -54,6 +54,7 @@ ready() {
 run health ready
 run browser "$browser" -u verify_browser.py
 run transfers "$browser" -u verify_transfer.py
+run visibility "$browser" -u verify_visibility.py
 run replay python verification/replay.py "$out"
 run unchanged sha256sum -c "$out/source.sha256"
 kill -0 "$pid"

@@ -11,7 +11,7 @@ for line in pins.decode().splitlines():
     assert version(package) == pin
     print(package, pin)
 for p in map(
-    Path, ["standalone/simulator.py", "simulator.py", "export_notes.py", "ds_core.py"]
+    Path, ["standalone/simulator.py", "simulator.py", "profile_ui.py", "export_notes.py", "ds_core.py"]
 ):
     tree = ast.parse(p.read_text())
     calls = [ast.unparse(n.func) for n in ast.walk(tree) if isinstance(n, ast.Call)]

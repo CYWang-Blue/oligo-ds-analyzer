@@ -2,19 +2,18 @@
 
 import csv
 import io
-import re
 import zipfile
 import json
 import streamlit as st
 import pandas as pd
 import numpy as np
-import plotly.express as px
+import profile_ui as ui
 import plotly.graph_objects as go
 import ds_core as d
 import export_notes
 
 st.set_page_config(page_title="DS Profile Simulator", layout="wide")
-st.title("DS Profile Simulator · v1")
+st.title("DS Profile Simulator · v1.1")
 st.warning(
     "Synthetic, non-confidential data only. Session calculations and downloads are exploratory. No product-quality inference."
 )
@@ -31,13 +30,7 @@ st.button("Reset synthetic example", on_click=reset)
 
 
 def table(label, columns, default, key):
-    text = st.text_area(label + " · " + ", ".join(columns), default, key=key + epoch)
-    rows = list(csv.reader(io.StringIO(text), strict=True))
-    d.require(
-        rows and all((len(r) == len(columns) for r in rows)),
-        "Check the number of comma-separated fields.",
-    )
-    return pd.DataFrame(rows, columns=columns).map(str.strip)
+    return ui.read_table(label, columns, default, key + epoch)
 
 
 def actual_rows(label, ids, base):
@@ -81,11 +74,11 @@ def confirm(label, name, assumptions):
 
 
 def run():
-    n = st.number_input("Peak count", 2, 64, 4, key="Peak count" + epoch)
+    n = st.number_input("Peak count (2–64)", 2, 64, 4, key="Peak count" + epoch)
     ids = [f"P{i + 1}" for i in range(n)]
     with st.expander("01   Reference & measured sample", expanded=True):
         st.caption(
-            "Use one common row per stable ID, in reference order. Enter removed for confirmed sample removal. Unknown or blank areas block analysis. Early = fixed fraction from 0 to 1. Width = Gaussian σ."
+            "Keep stable IDs in reference order. In Measured, 0 means a reported zero. Type removed only for confirmed removal. Blank or unknown blocks comparison. Early is the share counted in the early group (1 = all, 0 = none). Width = Gaussian σ."
         )
         merged = st.checkbox(
             "Contains merged or coeluting peaks",
@@ -107,10 +100,9 @@ def run():
             f"inputs{n}",
         )
         ids = data.ID.tolist()
-        d.require(
-            len(ids) == len(set(ids)) == n
-            and all((re.fullmatch("[A-Za-z][A-Za-z0-9_-]{0,23}", k) for k in ids)),
-            "Use unique IDs starting with a letter, up to 24 letters, digits, underscores or hyphens.",
+        ui.validate_peaks(data, n)
+        st.caption(
+            "Frozen reference partition keeps the same early group for every comparison, even when RT changes. Manual uses the Early column."
         )
         a = d.finite(data.Reference)
         b = d.finite(data.Measured.replace("removed", "0"))
@@ -476,22 +468,10 @@ def run():
     areas = np.array(areas)
     st.caption(export_notes.SATURATION)
     st.subheader("Joint response")
-    st.dataframe(results.iloc[:2, [0, 5, 6]], hide_index=True)
-    if results["S/R"].notna().any():
-        fig = px.scatter(
-            results.sort_values("Series", ascending=False),
-            x="S/R",
-            y="Similarity %",
-            color="Series",
-            symbol="Series",
-            hover_name="Point",
-            hover_data=["Amplitude", "Replicate"],
-        )
-        fig.update_traces(marker_size=10)
-        st.plotly_chart(fig)
-        st.caption(
-            "Coincident points can overlap. Rows with undefined S/R appear only in the tables."
-        )
+    st.caption(
+        "Sample draw means one measured-sample replicate, supplied or simulated. It is compared with the original reference."
+    )
+    ui.joint(results)
     st.subheader("Observed ranges")
     summaries = []
     for col, kind in zip(
@@ -579,7 +559,12 @@ def run():
     fig.update_layout(
         xaxis_title="Schematic retention time", yaxis_title="Area density"
     )
-    st.plotly_chart(fig)
+    fig.update_layout(
+        dragmode=False,
+        legend=dict(orientation="h", y=-0.3),
+        margin=dict(l=8, r=8, t=12, b=8),
+    )
+    st.plotly_chart(fig, config={"scrollZoom": False})
     delta = areas - ref
     rel = np.divide(100 * delta, ref, out=np.full_like(delta, np.nan), where=ref > 0)
     full = pd.concat(
@@ -597,6 +582,18 @@ def run():
     st.caption(
         "Signed percentage-point and relative changes vs reference. Relative change undefined at reference zero."
     )
+    st.caption("Swipe wide tables sideways or use the compact peak view below.")
+    with st.expander("Compact peak view"):
+        lookup = {name: i for i, name in enumerate(results.Point)}
+        point = st.select_slider(
+            "Inspect point", options=list(lookup), value=results.Point[1]
+        )
+        i = lookup[point]
+        st.write(ui.label(results.iloc[i]))
+        st.dataframe(
+            pd.DataFrame({"ID": ids, "Area %": areas[i], "Δ pp": delta[i]}),
+            hide_index=True,
+        )
     st.dataframe(full, hide_index=True)
     params.update(enabled=enabled, early=None if early is None else early.tolist())
     params["interpretation"] = export_notes.interpretation(params)
@@ -619,6 +616,7 @@ def run():
                 allow_nan=False,
             ),
         )
+    st.session_state["previous_measured"] = ui.label(results.iloc[1])
     st.download_button(
         "Download run", buf.getvalue(), "synthetic-run.zip", "application/zip"
     )
@@ -627,6 +625,15 @@ def run():
 try:
     with np.errstate(over="raise", invalid="raise", divide="raise"):
         run()
+except ui.DraftError as exc:
+    st.error(str(exc))
+    st.warning(
+        "Invalid draft · edit the peak inputs above. Current results and download are blocked."
+    )
+    if "previous_measured" in st.session_state:
+        st.caption(
+            "Previous valid run only · stale · " + st.session_state["previous_measured"]
+        )
 except (FloatingPointError, OverflowError):
     st.error(
         "Calculation outside the supported numeric range. Check input magnitudes and allocations."

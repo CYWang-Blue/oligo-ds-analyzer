@@ -34,3 +34,9 @@ Use vector_input in ID order for transfer replay. The numeric vector and CSV col
 Use input_text_rows with input_ids for lossless replay of whole-row numeric fields. input_rows and normalized_percent remain floating approximations. The application may reject unsupported numeric ranges, including positive early subtotals that produce S/R beyond the floating range. Zero or unconfirmed early area still yields an undefined score. Decimal tokens retain the 128-character bound. Signed integer fractions can use up to 2048 characters so exact normalized references can be copied.
 
 Resampling stops when a selected row has no positive peak in common with its theoretical profile. Check ID alignment and replicate coverage or choose theory only. No redraw is performed. Modeled coelution does not establish an observed merge. Confirm mixed DS allocations, including uniform fractional early assignments, before interpreting S/R. Confirm actual observed common grouping separately.
+
+## v1.1 interaction
+
+Use 2–64 peaks. Paste headerless CSV and click Apply peak inputs, leave the field or use Ctrl+Enter. A submitted invalid peak draft stays editable. Only the stale measured summary may remain, with downloads blocked. A reported zero and confirmed removal have distinct input records but equal numeric area. A missing value stops the comparison.
+
+The joint chart fits defined points on input changes. Reset chart view restores the full range after toolbar zoom. Very wide S/R ranges use a labeled log scale. An open measured ring and reference diamond help distinguish nearby values. Coincident points stay at their actual coordinates. Read each point lists the underlying values. Undefined S/R appears separately. Use Compact peak view on narrow screens.
