@@ -34,3 +34,5 @@ The visibility stage runs Chromium at 390, 768 and 1366 CSS pixels against the s
 ## Conditional inputs and recovery
 
 The drafts stage exercises inactive Early and RSD cells, changes to active modes, required columns, all-undefined points, theory-only toggling and merged assumptions. The recovery stage uses desktop Chromium to compare all ZIP members after changing modes and correcting a negative area in a nondefault transfer. It checks that submitted invalid drafts have no current charts or download. Only accepted comparisons can be exported. Original CSV cells retain their trimmed strings. Leave unused columns in place.
+
+The pinned Streamlit version supports page-scoped widget retention. A stopped draft may unmount downstream controls. On a successful run the app retires inactive controls, except intentionally hidden variation settings. Confirmation generations still follow the grouping and allocation fingerprints. These controls stay in the current Streamlit session only.

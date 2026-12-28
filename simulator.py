@@ -46,6 +46,7 @@ def actual_rows(label, ids, base):
     raw = st.text_area(
         label + " · CSV with ID header, one whole replicate per row",
         ",".join(ids) + "\n" + ",".join(map(str, base)),
+        persist_state="page",
         key=control("var_" + label + str(ids)),
     )
     header, *rows = csv.reader(io.StringIO(raw), strict=True)
@@ -72,7 +73,6 @@ def preserve_variation():
     for key in list(st.session_state):
         if key.startswith("var_"):
             rendered.add(key)
-            st.session_state[key] = st.session_state[key]
 
 
 def confirm(label, name, assumptions):
@@ -80,11 +80,13 @@ def confirm(label, name, assumptions):
     previous, generation = st.session_state.get(name, (None, 0))
     generation += int(previous != assumptions)
     st.session_state[name] = (assumptions, generation)
-    return st.checkbox(label, key=control(f"{name}_{generation}"))
+    return st.checkbox(label, persist_state="page", key=control(f"{name}_{generation}"))
 
 
 def run():
-    n = st.number_input("Peak count (2–64)", 2, 64, 4, key=control("Peak count"))
+    n = st.number_input(
+        "Peak count (2–64)", 2, 64, 4, persist_state="page", key=control("Peak count")
+    )
     ids = [f"P{i + 1}" for i in range(n)]
     with st.expander("01   Reference & measured sample", expanded=True):
         st.caption(
@@ -92,6 +94,7 @@ def run():
         )
         merged = st.checkbox(
             "Contains merged or coeluting peaks",
+            persist_state="page",
             key=control("Contains merged or coeluting peaks"),
         )
         if merged:
@@ -127,11 +130,15 @@ def run():
         partition = st.selectbox(
             "Frozen reference partition",
             ["Manual", "Count halves", "DS assignment", "Undefined"],
+            persist_state="page",
             key=control("Frozen reference partition"),
         )
         middle = (
             st.selectbox(
-                "Middle peak", ["Choose", "Early", "Late"], key=control("Middle peak")
+                "Middle peak",
+                ["Choose", "Early", "Late"],
+                persist_state="page",
+                key=control("Middle peak"),
             )
             if n % 2 and partition == "Count halves"
             else None
@@ -144,6 +151,7 @@ def run():
             0.1,
             3.0,
             1.0,
+            persist_state="page",
             key=control("Schematic RT spacing multiplier"),
         )
         rt, width = (d.finite(data.RT), d.finite(data.Width))
@@ -162,6 +170,7 @@ def run():
             "3 · Depletion & transfer",
         ],
         horizontal=True,
+        persist_state="page",
         key=control("Experiment"),
     )
     one = space.startswith("1")
@@ -181,12 +190,19 @@ def run():
                 if space.startswith("2")
                 else ["Local factors", "Transfer / compensate", "Direct target"]
             ),
+            persist_state="page",
             key=control("Change" + space),
         )
         c = st.columns(3)
         start, end, step = [
             col.number_input(
-                label, -100.0, 100.0, value, format="%.5f", key=control(label)
+                label,
+                -100.0,
+                100.0,
+                value,
+                format="%.5f",
+                persist_state="page",
+                key=control(label),
             )
             for col, label, value in zip(c, ["Start", "End", "Step"], [0.0, 1.0, 0.25])
         ]
@@ -198,6 +214,7 @@ def run():
         enabled = st.toggle(
             "Add analytical variability · six observations per scenario",
             True,
+            persist_state="page",
             key=control("noise"),
         )
         st.caption(
@@ -225,7 +242,9 @@ def run():
         st.warning(
             "Assumed mapping may be wrong. Coelution and alternative site models can give the same profile. No unique inverse or assumed reagent effect."
         )
-        sites = st.number_input("PS sites", 1, 10, 4, key=control("PS sites"))
+        sites = st.number_input(
+            "PS sites", 1, 10, 4, persist_state="page", key=control("PS sites")
+        )
         names = d.states(sites)
         st.caption(
             "R = Rp, S = Sp. Order mapping rows by elution. Repeat a peak ID for coelution. Use site Δ for global, local or opposing changes. Rp(t) = Rp + t × Δ, Sp = 1 − Rp(t)."
@@ -252,6 +271,7 @@ def run():
         model = st.selectbox(
             "Initial hypothesis",
             ["Independent", "Prior split", "Equal split"],
+            persist_state="page",
             key=control("Initial hypothesis"),
         )
 
@@ -393,10 +413,13 @@ def run():
     actual = None
     rsd = np.zeros(n)
     if enabled:
-        seed = st.number_input("Seed", 0, 2147483647, 42, key=control("var_seed"))
+        seed = st.number_input(
+            "Seed", 0, 2147483647, 42, persist_state="page", key=control("var_seed")
+        )
         source = st.selectbox(
             "Variation source",
             ["Uniform RSD", "Per-peak RSD", "Whole rows"],
+            persist_state="page",
             key=control("var_source"),
         )
         if source == "Per-peak RSD":
@@ -421,7 +444,12 @@ def run():
                 np.full(
                     n,
                     st.number_input(
-                        "Target RSD %", 0.0, 100.0, 1.0, key=control("var_target")
+                        "Target RSD %",
+                        0.0,
+                        100.0,
+                        1.0,
+                        persist_state="page",
+                        key=control("var_target"),
                     ),
                 )
                 if source == "Uniform RSD"
@@ -433,7 +461,12 @@ def run():
                     ref,
                     rsd,
                     st.number_input(
-                        "Reference count", 1, 500, 6, key=control("Reference count")
+                        "Reference count",
+                        1,
+                        500,
+                        6,
+                        persist_state="page",
+                        key=control("Reference count"),
                     ),
                     rng,
                 )
@@ -441,7 +474,12 @@ def run():
                     sample,
                     rsd,
                     st.number_input(
-                        "Sample count", 1, 500, 6, key=control("Sample count")
+                        "Sample count",
+                        1,
+                        500,
+                        6,
+                        persist_state="page",
+                        key=control("Sample count"),
                     ),
                     rng,
                 )
@@ -558,6 +596,7 @@ def run():
         default=list(dict.fromkeys(extremes)),
         format_func=lambda i: results.Point[i],
         max_selections=8,
+        persist_state="page",
         key=control("overlay" + str((extremes, len(results), mode))),
     )
     fig = go.Figure()
@@ -643,13 +682,12 @@ def run():
 try:
     with np.errstate(over="raise", invalid="raise", divide="raise"):
         run()
+    # Retire inactive keys after a completed run, including superseded
+    # confirmation generations. Invalid drafts may temporarily hide controls.
+    for key in st.session_state.get("controls", set()) - rendered:
+        st.session_state.pop(key, None)
     st.session_state["controls"] = rendered
 except ui.DraftError as exc:
-    # Keep omitted controls across invalid attempts. Never overwrite a live
-    # widget. Changed assumptions still rotate the confirmation widget keys.
-    for key in st.session_state.get("controls", set()) - rendered:
-        if key in st.session_state:
-            st.session_state[key] = st.session_state[key]
     st.session_state["controls"] = st.session_state.get("controls", set()) | rendered
     st.error(str(exc))
     st.warning(

@@ -82,7 +82,9 @@ def read_table(label, columns, default, key):
         st.caption(
             "Paste CSV without a header, one peak per line. Apply with the button, Ctrl+Enter or by leaving the field. Results reflect the last submitted text."
         )
-    text = st.text_area(label + " · " + ", ".join(columns), default, key=key)
+    text = st.text_area(
+        label + " · " + ", ".join(columns), default, key=key, persist_state="page"
+    )
     if peak:
         st.button("Apply peak inputs", key="apply" + key)
     reader = csv.reader(io.StringIO(text), strict=True)
