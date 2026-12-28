@@ -622,7 +622,6 @@ def run():
         buf.getvalue(),
         "synthetic-run.zip",
         "application/zip",
-        on_click="ignore",
     )
     st.caption("Export ready · " + ui.label(results.iloc[0]))
 
