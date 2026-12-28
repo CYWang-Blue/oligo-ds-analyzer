@@ -103,6 +103,11 @@ def check_whole(page, btn):
             allocation.click()
             missing.wait_for(state="hidden")
         page.locator('[data-testid="stStatusWidget"]').wait_for(state="hidden")
+        # The partition notice appears before the new download is rendered.
+        sr = "undefined" if state == "pending" else "1.33333"
+        page.get_by_text(
+            f"Export ready · Reference 0.0 · S/R {sr} ·", exact=False
+        ).wait_for()
         with page.expect_download() as info:
             btn.click()
         keep(info, state + ".zip")

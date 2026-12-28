@@ -618,8 +618,13 @@ def run():
         )
     st.session_state["previous_measured"] = ui.label(results.iloc[1])
     st.download_button(
-        "Download run", buf.getvalue(), "synthetic-run.zip", "application/zip"
+        "Download run",
+        buf.getvalue(),
+        "synthetic-run.zip",
+        "application/zip",
+        on_click="ignore",
     )
+    st.caption("Export ready · " + ui.label(results.iloc[0]))
 
 
 try:
