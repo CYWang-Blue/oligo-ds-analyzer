@@ -30,3 +30,7 @@ Run test_limits.py for the numeric-range, incompatible-support, long fraction, i
 ## v1.1 visibility checks
 
 The visibility stage runs Chromium at 390, 768 and 1366 CSS pixels against the standalone entry. It compares each defined CSV point by ID and both metrics with an SVG path, checks marker bounds and projection error below two pixels, and captures PNG and JSON evidence. It exercises overlaps, toolbar zoom, changed input and reset. At 390 and 1366 it also checks extreme S/R, undefined rows, zero versus removal, invalid drafts and identical seed 42 results after recovery. SVG presence cannot guarantee visual separation of coincident points. Viewport emulation does not test native touch gestures or hosted service behavior.
+
+## Conditional inputs and recovery
+
+The drafts stage exercises inactive Early and RSD cells, changes to active modes, required columns, all-undefined points, theory-only toggling and merged assumptions. The recovery stage uses desktop Chromium to compare all ZIP members after changing modes and correcting a negative area in a nondefault transfer. It checks that submitted invalid drafts have no current charts or download. Only accepted comparisons can be exported. Original CSV cells retain their trimmed strings. Leave unused columns in place.

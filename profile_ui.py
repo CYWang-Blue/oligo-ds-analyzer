@@ -22,6 +22,16 @@ def validate_peaks(data, count):
         raise DraftError(
             f"Peak inputs · expected {count} rows, found {len(data)}. Check Peak count."
         )
+    validate_cells(data[["ID", "Reference", "Measured", "RT", "Width"]])
+    for col in ("Reference", "Measured"):
+        if not any(d.number(v) > 0 for v in data[col] if v != "removed"):
+            raise DraftError(
+                f"{col} · all {count} rows are zero. At least one area must be positive."
+            )
+
+
+def validate_cells(data):
+    """Validate only the supplied columns, retaining the original CSV strings."""
     seen = set()
     for i, row in enumerate(data.to_dict("records"), 1):
         for col, value in row.items():
@@ -64,11 +74,6 @@ def validate_peaks(data, count):
                 lo, hi = bounds[col]
                 if not lo <= number <= hi:
                     raise DraftError(f"{label} · enter a value from {lo} to {hi}.")
-    for col in ("Reference", "Measured"):
-        if not any(d.number(v) > 0 for v in data[col] if v != "removed"):
-            raise DraftError(
-                f"{col} · all {count} rows are zero. At least one area must be positive."
-            )
 
 
 def read_table(label, columns, default, key):

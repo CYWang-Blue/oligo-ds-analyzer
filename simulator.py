@@ -29,15 +29,24 @@ epoch = "_" + str(st.session_state.get("generation", 0))
 st.button("Reset synthetic example", on_click=reset)
 
 
+rendered = set()
+
+
+def control(name):
+    key = name + epoch
+    rendered.add(key)
+    return key
+
+
 def table(label, columns, default, key):
-    return ui.read_table(label, columns, default, key + epoch)
+    return ui.read_table(label, columns, default, control(key))
 
 
 def actual_rows(label, ids, base):
     raw = st.text_area(
         label + " · CSV with ID header, one whole replicate per row",
         ",".join(ids) + "\n" + ",".join(map(str, base)),
-        key="var_" + label + str(ids) + epoch,
+        key=control("var_" + label + str(ids)),
     )
     header, *rows = csv.reader(io.StringIO(raw), strict=True)
     d.require(
@@ -62,6 +71,7 @@ def preserve_variation():
     """Retain hidden widgets through toggle and pending grouping confirmation."""
     for key in list(st.session_state):
         if key.startswith("var_"):
+            rendered.add(key)
             st.session_state[key] = st.session_state[key]
 
 
@@ -70,11 +80,11 @@ def confirm(label, name, assumptions):
     previous, generation = st.session_state.get(name, (None, 0))
     generation += int(previous != assumptions)
     st.session_state[name] = (assumptions, generation)
-    return st.checkbox(label, key=f"{name}_{generation}{epoch}")
+    return st.checkbox(label, key=control(f"{name}_{generation}"))
 
 
 def run():
-    n = st.number_input("Peak count (2–64)", 2, 64, 4, key="Peak count" + epoch)
+    n = st.number_input("Peak count (2–64)", 2, 64, 4, key=control("Peak count"))
     ids = [f"P{i + 1}" for i in range(n)]
     with st.expander("01   Reference & measured sample", expanded=True):
         st.caption(
@@ -82,7 +92,7 @@ def run():
         )
         merged = st.checkbox(
             "Contains merged or coeluting peaks",
-            key="Contains merged or coeluting peaks" + epoch,
+            key=control("Contains merged or coeluting peaks"),
         )
         if merged:
             st.warning(
@@ -102,7 +112,7 @@ def run():
         ids = data.ID.tolist()
         ui.validate_peaks(data, n)
         st.caption(
-            "Frozen reference partition keeps the same early group for every comparison, even when RT changes. Manual uses the Early column."
+            "Frozen reference partition keeps the same early group for every comparison, even when RT changes. Only Manual uses the Early column. RSD is used only with Per-peak RSD and variability enabled. Keep both columns in the CSV even when blank."
         )
         a = d.finite(data.Reference)
         b = d.finite(data.Measured.replace("removed", "0"))
@@ -117,22 +127,24 @@ def run():
         partition = st.selectbox(
             "Frozen reference partition",
             ["Manual", "Count halves", "DS assignment", "Undefined"],
-            key="Frozen reference partition" + epoch,
+            key=control("Frozen reference partition"),
         )
         middle = (
             st.selectbox(
-                "Middle peak", ["Choose", "Early", "Late"], key="Middle peak" + epoch
+                "Middle peak", ["Choose", "Early", "Late"], key=control("Middle peak")
             )
             if n % 2 and partition == "Count halves"
             else None
         )
+        if partition == "Manual":
+            ui.validate_cells(data[["Early"]])
         early = d.partition(partition, data.Early, middle, merged)
         resolution = st.slider(
             "Schematic RT spacing multiplier",
             0.1,
             3.0,
             1.0,
-            key="Schematic RT spacing multiplier" + epoch,
+            key=control("Schematic RT spacing multiplier"),
         )
         rt, width = (d.finite(data.RT), d.finite(data.Width))
         d.require(
@@ -150,7 +162,7 @@ def run():
             "3 · Depletion & transfer",
         ],
         horizontal=True,
-        key="Experiment" + epoch,
+        key=control("Experiment"),
     )
     one = space.startswith("1")
     mode = "Analytical"
@@ -169,12 +181,12 @@ def run():
                 if space.startswith("2")
                 else ["Local factors", "Transfer / compensate", "Direct target"]
             ),
-            key="Change" + space + epoch,
+            key=control("Change" + space),
         )
         c = st.columns(3)
         start, end, step = [
             col.number_input(
-                label, -100.0, 100.0, value, format="%.5f", key=label + epoch
+                label, -100.0, 100.0, value, format="%.5f", key=control(label)
             )
             for col, label, value in zip(c, ["Start", "End", "Step"], [0.0, 1.0, 0.25])
         ]
@@ -186,7 +198,7 @@ def run():
         enabled = st.toggle(
             "Add analytical variability · six observations per scenario",
             True,
-            key="noise" + epoch,
+            key=control("noise"),
         )
         st.caption(
             "Six observations describe this draw only. They are neither population bounds nor confidence intervals."
@@ -213,7 +225,7 @@ def run():
         st.warning(
             "Assumed mapping may be wrong. Coelution and alternative site models can give the same profile. No unique inverse or assumed reagent effect."
         )
-        sites = st.number_input("PS sites", 1, 10, 4, key="PS sites" + epoch)
+        sites = st.number_input("PS sites", 1, 10, 4, key=control("PS sites"))
         names = d.states(sites)
         st.caption(
             "R = Rp, S = Sp. Order mapping rows by elution. Repeat a peak ID for coelution. Use site Δ for global, local or opposing changes. Rp(t) = Rp + t × Δ, Sp = 1 − Rp(t)."
@@ -240,7 +252,7 @@ def run():
         model = st.selectbox(
             "Initial hypothesis",
             ["Independent", "Prior split", "Equal split"],
-            key="Initial hypothesis" + epoch,
+            key=control("Initial hypothesis"),
         )
 
         def chem(t, which=model):
@@ -381,12 +393,14 @@ def run():
     actual = None
     rsd = np.zeros(n)
     if enabled:
-        seed = st.number_input("Seed", 0, 2147483647, 42, key="var_seed" + epoch)
+        seed = st.number_input("Seed", 0, 2147483647, 42, key=control("var_seed"))
         source = st.selectbox(
             "Variation source",
             ["Uniform RSD", "Per-peak RSD", "Whole rows"],
-            key="var_source" + epoch,
+            key=control("var_source"),
         )
+        if source == "Per-peak RSD":
+            ui.validate_cells(data[["RSD"]])
         if source == "Whole rows":
             st.caption(
                 "Space 1 uses supplied rows intact. Scenarios resample whole sample rows with replacement and apply their ratios to column means before closure. Dependence is retained through shared row selection, covariance can change after scaling."
@@ -407,7 +421,7 @@ def run():
                 np.full(
                     n,
                     st.number_input(
-                        "Target RSD %", 0.0, 100.0, 1.0, key="var_target" + epoch
+                        "Target RSD %", 0.0, 100.0, 1.0, key=control("var_target")
                     ),
                 )
                 if source == "Uniform RSD"
@@ -419,7 +433,7 @@ def run():
                     ref,
                     rsd,
                     st.number_input(
-                        "Reference count", 1, 500, 6, key="Reference count" + epoch
+                        "Reference count", 1, 500, 6, key=control("Reference count")
                     ),
                     rng,
                 )
@@ -427,7 +441,7 @@ def run():
                     sample,
                     rsd,
                     st.number_input(
-                        "Sample count", 1, 500, 6, key="Sample count" + epoch
+                        "Sample count", 1, 500, 6, key=control("Sample count")
                     ),
                     rng,
                 )
@@ -544,7 +558,7 @@ def run():
         default=list(dict.fromkeys(extremes)),
         format_func=lambda i: results.Point[i],
         max_selections=8,
-        key="overlay" + str((extremes, len(results), mode)) + epoch,
+        key=control("overlay" + str((extremes, len(results), mode))),
     )
     fig = go.Figure()
     for i in dict.fromkeys([0, 1] + selected):
@@ -629,7 +643,14 @@ def run():
 try:
     with np.errstate(over="raise", invalid="raise", divide="raise"):
         run()
+    st.session_state["controls"] = rendered
 except ui.DraftError as exc:
+    # Keep omitted controls across invalid attempts. Never overwrite a live
+    # widget. Changed assumptions still rotate the confirmation widget keys.
+    for key in st.session_state.get("controls", set()) - rendered:
+        if key in st.session_state:
+            st.session_state[key] = st.session_state[key]
+    st.session_state["controls"] = st.session_state.get("controls", set()) | rendered
     st.error(str(exc))
     st.warning(
         "Invalid draft · edit the peak inputs above. Current results and download are blocked."
