@@ -11,7 +11,7 @@ import pandas as pd
 import numpy as np
 import plotly.express as px
 import ds_core as d
-from prototype import model as m
+from prototype import model as m, diagnostic_view
 
 st.set_page_config(page_title="DS • Reference spaces", layout="wide")
 chart = st.components.v2.component(
@@ -128,6 +128,9 @@ def main():
     st.header("01   Build the reference")
     st.write(
         "Reference sample = one material analyzed repeatedly to establish analytical variation. Each row closes to 100% before averaging."
+    )
+    st.caption(
+        "Normalization discards total signal and loading information. Equal weighting assumes equally reliable rows regardless of signal intensity. A reported zero cannot distinguish structural absence from below-detection signal. The PS hypothesis editor remains in v1.1 only."
     )
     left, right = st.columns(2)
     with left:
@@ -265,6 +268,12 @@ def main():
             return
         s.frozen = m.build(c)
     meta, points = m.unpack(s.frozen)
+    st.write(
+        f"{len(ref)} original rows · {len(set(ref.values()))} distinct normalized patterns. Space 1 includes each observation in its own baseline and is descriptive only."
+    )
+    st.caption(
+        "Observed rows may be dependent. Theory is imposed on the mean. Six draws per theory, when enabled, reuse reference rows and add no new experiments. Point density is neither a sampling distribution nor a confidence interval. Relative noise transfer may fail with additive noise, detection limits or saturation."
+    )
     st.success("Frozen revision · " + meta["revision"][:16])
     st.download_button(
         "Download reference spaces",
@@ -314,6 +323,8 @@ def main():
         "S/R = 50 / Front %. Zero Front gives undefined S/R. Similarity = sum of matched minimum percentages. Different profiles can share both indices. With four equal reference peaks, zero P1 and all others above 25% give 75% similarity. Inspect peak areas."
     )
     display(meta, points, samples)
+    if not text.strip() or samples is not None:
+        diagnostic_view.show(s.frozen, result if samples is not None else None)
 
 
 try:

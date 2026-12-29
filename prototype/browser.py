@@ -2,6 +2,7 @@
 
 import os, zipfile, io, json, csv
 from pathlib import Path
+from diagnostic_browser import exercise
 from playwright.sync_api import sync_playwright, expect
 
 out = Path(os.environ["EVIDENCE_DIR"])
@@ -63,6 +64,7 @@ def check(page, width):
         (out / "measured.zip").write_bytes(measured)
     assert meta["revision"] == manifest["revision"] and len(samples) == 2
     assert float(samples[0]["Similarity"]) == 80 and samples[1]["SR"] == ""
+    exercise(page, width, out, label, settle, save, original, measured)
     for i in range(3):
         graph = page.locator(".js-plotly-plot").nth(i)
         graph.scroll_into_view_if_needed()
