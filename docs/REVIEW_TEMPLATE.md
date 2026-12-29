@@ -7,13 +7,21 @@
 - Dependency versions, command, exit code and artifact checksums
 - Expected behavior, units, invariants, numerical representation and limits
 
+## Consolidated round
+
+- Last validated SHA, checkout status, relevant diff and reused evidence
+- Confirmed findings grouped by scientific assumptions, ordinary defects and urgent release or security blockers
+- Immediate containment, reviewer routing, unresolved decisions and expected outcomes
+- Development rounds, full verification attempts, elapsed time and timing source
+- Collected and passed tests by stage, entry-point coverage, export differences and unverified cases
+
 ## Developer regression cycle
 
 1. Record the proposed change and affected requirements.
 2. Save the smallest failing input, original test bytes, failing revision and observed output. Keep a separate record for test infrastructure failures.
 3. Derive an expected answer from the specification before reading the implementation. Explain any tolerance. Include a case on either side of each boundary.
-4. Run the existing suite, deterministic checks and user-entry smoke tests. Replay exports from recorded inputs. Compare against the previous baseline and explain differences.
-5. Inspect the diff, untested cases and side effects. Repair the cause, add neighboring cases and rerun the full suite from a clean state. Retain both outcomes.
+4. Run focused checks while fixing the batch. Inspect the diff, blind spots and side effects together.
+5. Run the full suite once on the consolidated candidate, exercise the user entry point and replay exports. Compare against the prior baseline. Preserve failures and rerun after repairs.
 
 ## Independent review record
 

@@ -1,4 +1,6 @@
-# Local verification v1
+# Local development and verification
+
+## v1 and v1.1 runner
 
 Run from a clean Linux checkout with Python 3.11, uv, curl, sha256sum and Chromium at /usr/bin/chromium. Install the standalone requirements, pytest 9.2.0 and Playwright 1.66.1 in an isolated environment. BROWSER_PYTHON can point to a separate interpreter with Playwright. Keep port 8501 free.
 
@@ -11,7 +13,34 @@ Use a new evidence directory each time. Check status.txt, including overall exit
 
 ## Development cycle
 
-Use REVIEW_TEMPLATE.md for each change. Start with the specification and verification/ORACLE.md. Record predictions before inspecting the implementation. Review the candidate diff against the last accepted version, including the tests, for correlated errors and blind spots. Seek a counterexample that would pass the current suite. Reproduce each defect on the old version, preserve external tests byte for byte and add separate regression cases. Fix it locally and rerun the complete command. Repeat for ordinary defects without waiting for milestone approval.
+Use [the verification record](REVIEW_TEMPLATE.md) for one batch of confirmed feedback. Before another Codex run, combine related scientific and technical findings, remove duplicates and record each requested outcome, owner, counterexample and unresolved decision. Keep urgent blockers out of the queue.
+
+| Finding | Action |
+| --- | --- |
+| Scientific assumption or interpretation | Separate the proposed change from reproducible defects. Send major changes to Muse for domain review before adopting them. Record unresolved assumptions explicitly. |
+| Ordinary defect under an agreed specification | Reproduce the failure, retain its original case, fix locally and test adjacent inputs in the same round. No milestone review is needed for each fix. |
+| Release or security blocker | Stop the affected release immediately, preserve sanitized evidence, notify the responsible reviewer and triage without waiting for a batch. Require a verified resolution before release. |
+
+1. Resume the existing checkout. Check status, HEAD, pending edits, the last validated commit and its evidence. Inspect the relevant diff and dependencies. Reuse unchanged fixtures and environments. After interruption, check stage status and hashes before repeating work.
+2. Derive expected results from the specification before inspecting implementation details. Where practical, have an independent reviewer develop counterexamples in the same round. Inspect test code as data before execution. Preserve original bytes, expected results, failed attempts and reviewer evidence separately.
+3. Run focused checks while fixing the batch. Compare the changed behavior against the last accepted baseline. Review the diff and blind spots together.
+4. Run one complete regression on the consolidated executable candidate, including the actual user entry point and export replay. A failed run or subsequent executable change requires another full check after repair. For documentation-only follow-ups, verify the exact executable and test tree is unchanged and link the prior run to its tested SHA.
+5. Record batch count, full attempts, elapsed time and its measurement basis, collected and passed cases, coverage gaps, replay differences and unresolved risks. Use observed results, never estimated token costs. Keep one evidence set per distinct run and share only the necessary delta when earlier evidence is unchanged.
+
+Rock reviews major technical milestones. Scientific review and automated verification do not grant release authority. Publication requires explicit owner approval for the version and destination.
+
+## v2 prototype runner
+
+Use the existing pinned environment described in [the prototype guide](../prototype/README.md). Run from the repository root with loopback port 8534 free. Use a new output path. The runner exercises `prototype/app.py` through desktop and touch-emulated Chromium, then replays the reference and measured ZIPs and separate diagnostics.
+
+```sh
+python -m pytest --collect-only -q -p no:cacheprovider
+time bash prototype/verify.sh ../v2-evidence-new
+```
+
+Compare discovery against the runner's explicit file lists and per-stage totals. Include each file once. Preserve the separate `interpretation` stage for `prototype/test_interpretation.py` and `rock_v2` stage for `test_rock_v2_diagnostics.py`. The latter checks 84 rows and 1,700 divider positions within two tests. Keep external test hashes in `verification/external.sha256`. Verify every exit code and `overall 0` in `status.txt`. Preserve `version.txt`, `source.sha256`, logs and synthetic downloads. A local replay of reviewer-supplied cases is developer regression evidence.
+
+## Prior regression coverage
 
 Retain the R3 transfer and confirmation failures in test_rock_r3.py, R4 normalization failures in test_rock_r4.py and scaled transfers and independent overlap checks in test_rock_r5.py. Preserve test_simulator.py for reset, missing values, grouping, covariance and toggle regressions. Add tests in separate files and include them in the runner. Extend peak counts, raw totals, decimal precision, cross-group assignments, irrelevant edits, repeated toggles and replay.
 
