@@ -50,3 +50,26 @@ Sensitivity starts at ±0 RT. Enter a symmetric tolerance with both endpoints in
 At most 101 profiles contribute to sensitivity. The 100-step sweep and 64 IDs bound the theory decomposition at 19,200 rows. Wide tables scroll horizontally. Treat tiny differences below displayed precision with care and use the JSON values for numerical review. The app does not estimate a method tolerance or any acceptance threshold.
 
 For trusted downloads run python prototype/diagnostic_replay.py DIRECTORY. The --fixture option additionally requires both original v2 synthetic ZIP digests. The verify script also runs the independent diagnostic oracle and edge cases. The v1.1 PS editor remains available in standalone/simulator.py only.
+
+### Reading the diagnostic examples
+
+S/R misses redistribution within Front or within Tail. Normalized R1 [24, 26, 25, 25] and R2 [26, 24, 25, 25] each have Front = 50% across P1 and P2 and S/R = 1. Each overlaps the inclusive mean by 99% and the other row by 98%. For two rows, leave-one-out describes one pair. It provides no independent validation.
+
+An extreme synthetic scan at 2.5 ± 1.5 covers all four apex RTs 1, 2, 3, 4. At 1 no peak is Front and S/R is undefined. At 4 P4 stays Tail by the tie rule. S/R changes in steps. This example establishes no validated method tolerance. The divider moves while individual apex RTs stay fixed. Measured peaks retain their reference ID assignments regardless of measured elution order. Individual RT drift, uncertain matches, new peaks and missing IDs are outside scope.
+
+The multiplicative whole-row ratio assumption remains in place. Diagnostics neither model nor correct additive noise, limits of detection (LOD) or saturation. No acceptance threshold is implied.
+
+#### Synthetic example only · complete P1 depletion
+
+This fixed illustration lives under interpretation.example in diagnostics.json. Its rational strings are exact. It adds no study point or range. Closing the surviving 75% to 100% multiplies each survivor by 4/3.
+
+| Quantity | P1 | P2 | P3 | P4 | Total |
+|---|---:|---:|---:|---:|---:|
+| Reference (%) | 25 | 25 | 25 | 25 | 100 |
+| Before closure (%) | 0 | 25 | 25 | 25 | 75 |
+| Normalized (%) | 0 | 100/3 | 100/3 | 100/3 | 100 |
+| Imposed (pp) | −25 | 0 | 0 | 0 | −25 |
+| Closure (pp) | 0 | 25/3 | 25/3 | 25/3 | +25 |
+| Net (pp) | −25 | 25/3 | 25/3 | 25/3 | 0 |
+
+For each peak, imposed + closure = net in percentage points. Proportional normalization identifies no specific receiver. The diagnostics-1 format adds the interpretation-1 guide. Use the original review checkout for byte replay of earlier diagnostic JSON without this guide. Both scientific ZIPs keep their existing format.

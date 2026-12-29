@@ -36,6 +36,9 @@ def show(reference, measured):
             else "Diagnostic arithmetic outside supported range."
         )
         return
+    guide = r["interpretation"]
+    st.caption(guide["matching"])
+    st.caption(guide["divider"])
     parts = r["partitions"]
     valid = [p for p in parts if not p["invalid"]]
     flips = [
@@ -85,6 +88,7 @@ def show(reference, measured):
     st.caption(
         "Distinct patterns are not an estimate of independent experiments. Compare each row with the mean of the others. S/R always describes the held-out row itself. This descriptive check does not independently validate the spaces."
     )
+    st.caption(guide["within_group"])
     if r["n"] == 1:
         st.info(
             "Leave-one-out undefined with one row. Spaces 2 and 3 contain theory only."
@@ -101,6 +105,7 @@ def show(reference, measured):
         hide_index=True,
     )
     st.subheader("Where can ratios amplify noise?")
+    st.caption(guide["noise"])
     st.caption(
         f"Small positive mean ≤ {small:g}% · High ratio ≥ {high:g}. Zero can be structural or below detection. Zero mean has no ratio. Values are shown even if flagged."
     )
@@ -121,6 +126,12 @@ def show(reference, measured):
     for col in ("imposed", "closure", "net"):
         changes[col] = changes[col].map(lambda v: format(v, ".10g"))
     st.dataframe(changes, hide_index=True)
+    example = guide["example"]
+    st.subheader(example["title"])
+    st.caption(example["scope"])
+    for label, values in example["exact"].items():
+        st.markdown(f"**{label}**  `[{', '.join(values)}]`")
+    st.write(example["check"])
     st.download_button(
         "Download diagnostics",
         payload,

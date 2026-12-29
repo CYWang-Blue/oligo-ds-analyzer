@@ -5,6 +5,7 @@ from hashlib import sha256
 import math
 import ds_core as d
 from prototype import model as m
+from prototype.interpretation import guide
 
 VERSION = "diagnostics-1"
 LIMITS = """Descriptive only. Normalization discards total signal and loading.
@@ -195,6 +196,7 @@ def report(reference, measured=None, tolerance=0.0, small=1e-6, high=2.0):
         n=len(ref),
         distinct=len(set(ref.values())),
         notes=LIMITS,
+        interpretation=guide(),
         loo=loo(ref, mean, meta["front"]),
         peaks=list(support(ids, ref, mean, small, high)),
         changes=list(changes(c, ids, mean)),
