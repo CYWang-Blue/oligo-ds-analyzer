@@ -256,7 +256,7 @@ def test_standalone_dependencies():
 
 
 def test_standalone_session():
-    ui = AppTest.from_file("standalone/simulator.py", default_timeout=60).run()
+    ui = AppTest.from_file("standalone/v1_1.py", default_timeout=60).run()
     assert not ui.exception and len(ui.dataframe[-1].value) == 14
     ui.radio[0].set_value(ui.radio[0].options[2]).run()
     assert not ui.exception and len(ui.dataframe[-1].value) == 37
@@ -382,7 +382,7 @@ def test_literal_precision():
 
 
 def test_exact_fraction_entry():
-    ui = AppTest.from_file("standalone/simulator.py", default_timeout=60).run()
+    ui = AppTest.from_file("standalone/v1_1.py", default_timeout=60).run()
     ui.number_input[0].set_value(2).run()
     ui.text_area[0].set_value("P1,1,2,1,1,.2,1\nP2,2,5,0,2,.2,1").run()
     ui.radio[0].set_value(ui.radio[0].options[2]).run()

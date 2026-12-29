@@ -32,7 +32,7 @@ The browser script also verifies default metric extrema by reading complete down
 
 ## Revision 3 standalone verification
 
-For the independent service select standalone/simulator.py and Python 3.11. The adjacent standalone/requirements.txt must match requirements-simulator.txt byte for byte. The launcher executes the fixed repository script in Streamlit's namespace on each rerun. Keep the root simulator.py, ds_core.py and export_notes.py together. Repeat the browser verification above against the standalone entry point by substituting standalone/simulator.py in the run command.
+For the v2 service select standalone/simulator.py and Python 3.11. This launcher executes prototype/app.py. Run v1.1 separately via standalone/v1_1.py. The adjacent standalone/requirements.txt must match requirements-simulator.txt byte for byte. The launcher executes the fixed repository script in Streamlit's namespace on each rerun. Keep the root simulator.py, ds_core.py and export_notes.py together. Repeat the browser verification above against the standalone entry point by substituting standalone/v1_1.py for v1.1. To restore the previous hosted launcher, revert the entry switch with a normal commit. The last v1.1 release was 0dc9c71345432a4aec1f5f54f9d34b95a2e2c0f7.
 
 Downloads retain schema 2 with an additive interpretation object containing named cautions and assumptions. README.txt renders the same messages. Keep all four ZIP members together. CSV columns and numeric definitions are unchanged.
 

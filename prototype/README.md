@@ -2,9 +2,9 @@
 
 Use synthetic, non-confidential profiles only. No product-quality judgment. Nothing is published by running the tests. Use the existing environment pinned by standalone/requirements.txt from v1.1. From the repository root run
 
-    python -m streamlit run prototype/app.py --server.address 127.0.0.1 --browser.gatherUsageStats false
+    python -m streamlit run standalone/simulator.py --server.address 127.0.0.1 --browser.gatherUsageStats false
 
-The v1.1 entry remains standalone/simulator.py. The v2 prototype uses a separate entry and shares ds_core.py. No login, external chart service, uploaded production records or shared data cache. The only persistent results intended for the operator are explicit ZIP downloads. Use a fresh server after code changes.
+The deployed entry standalone/simulator.py runs prototype/app.py. Run the separate v1.1 workflow with python -m streamlit run standalone/v1_1.py. Both share ds_core.py. No login, external chart service, uploaded production records or shared data cache. The only persistent results intended for the operator are explicit ZIP downloads. Use a fresh server after code changes.
 
 ## Walkthrough
 
@@ -49,7 +49,7 @@ Sensitivity starts at ±0 RT. Enter a symmetric tolerance with both endpoints in
 
 At most 101 profiles contribute to sensitivity. The 100-step sweep and 64 IDs bound the theory decomposition at 19,200 rows. Wide tables scroll horizontally. Treat tiny differences below displayed precision with care and use the JSON values for numerical review. The app does not estimate a method tolerance or any acceptance threshold.
 
-For trusted downloads run python prototype/diagnostic_replay.py DIRECTORY. The --fixture option additionally requires both original v2 synthetic ZIP digests. The verify script also runs the independent diagnostic oracle and edge cases. The v1.1 PS editor remains available in standalone/simulator.py only.
+For trusted downloads run python prototype/diagnostic_replay.py DIRECTORY. The --fixture option additionally requires both original v2 synthetic ZIP digests. The verify script also runs the independent diagnostic oracle and edge cases. The v1.1 PS editor remains available in standalone/v1_1.py only.
 
 ### Reading the diagnostic examples
 

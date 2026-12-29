@@ -27,7 +27,7 @@ run(){
     if ((code)); then tail -20 "$out/$name.txt"; return "$code"; fi
 }
 { git rev-parse HEAD || true; python -V; chromium --version; "$browser" -c 'import importlib.metadata as m;print("playwright",m.version("playwright"))'; cat standalone/requirements.txt; } > "$out/version.txt"
-sha256sum prototype/*.{py,js,sh} test*.py verification/test_contract.py verification/external.sha256 ds_core.py standalone/requirements.txt >"$out/source.sha256"
+sha256sum prototype/*.{py,js,sh} test*.py verification/test_contract.py verification/external.sha256 ds_core.py standalone/*.py standalone/requirements.txt >"$out/source.sha256"
 run originals sha256sum -c verification/external.sha256
 run legacy python -m pytest -q -p no:cacheprovider test_simulator.py test_rock_r3.py test_rock_r4.py test_rock_r5.py verification/test_contract.py test_limits.py test_drafts.py
 run model python -m pytest -q -p no:cacheprovider prototype/test_v2.py
@@ -37,7 +37,7 @@ run rock_v2 python -m pytest -q -p no:cacheprovider test_rock_v2_diagnostics.py
 run diagnostic_edges python prototype/diag_edges.py
 run counter python prototype/v2counter.py
 run port python -c 'import socket; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",8534));s.listen(1)'
-python -m streamlit run prototype/app.py --server.address 127.0.0.1 --server.port 8534 --server.headless true --browser.gatherUsageStats false >"$out/service.log" 2>&1 &
+python -m streamlit run standalone/simulator.py --server.address 127.0.0.1 --server.port 8534 --server.headless true --browser.gatherUsageStats false >"$out/service.log" 2>&1 &
 pid=$!
 for _ in {1..45}; do
     kill -0 "$pid"

@@ -42,7 +42,7 @@ run regression python -m pytest -q -p no:cacheprovider test_simulator.py test_ro
 run oracle python -m pytest -q -p no:cacheprovider verification/test_contract.py test_limits.py
 run drafts python -m pytest -q -p no:cacheprovider test_drafts.py
 run port python -c 'import socket; s=socket.socket(); s.setsockopt(socket.SOL_SOCKET,socket.SO_REUSEADDR,1); s.bind(("127.0.0.1",8501)); s.listen(1)'
-python -m streamlit run standalone/simulator.py --server.address 127.0.0.1 --server.port 8501 --server.headless true --browser.gatherUsageStats false > "$out/service.log" 2>&1 &
+python -m streamlit run standalone/v1_1.py --server.address 127.0.0.1 --server.port 8501 --server.headless true --browser.gatherUsageStats false > "$out/service.log" 2>&1 &
 pid=$!
 ready() {
     for _ in {1..60}; do

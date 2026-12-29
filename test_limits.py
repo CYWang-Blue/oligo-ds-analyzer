@@ -34,7 +34,7 @@ def test_zero_and_unknown():
 
 
 def test_standalone_range_error():
-    ui = AppTest.from_file("standalone/simulator.py", default_timeout=60).run()
+    ui = AppTest.from_file("standalone/v1_1.py", default_timeout=60).run()
     ui.number_input[0].set_value(2).run()
     ui.text_area[0].set_value("P1,1e-310,1e-310,1,1,0.22,1\nP2,1,1,0,2,0.22,1").run()
     assert not ui.exception
@@ -51,7 +51,7 @@ def test_copy_exact(weight):
 
 
 def test_hypothesis_only():
-    ui = AppTest.from_file("standalone/simulator.py", default_timeout=60).run()
+    ui = AppTest.from_file("standalone/v1_1.py", default_timeout=60).run()
     ui.selectbox[0].select("DS assignment").run()
     assert ui.dataframe[-1].value["S/R"].iloc[0] == 1
     box = ui.text_area[-1]
@@ -74,7 +74,7 @@ def test_whole_text(monkeypatch):
     monkeypatch.setattr(
         st, "download_button", lambda label, data, *args: captured.append(data)
     )
-    ui = AppTest.from_file("standalone/simulator.py", default_timeout=60).run()
+    ui = AppTest.from_file("standalone/v1_1.py", default_timeout=60).run()
     ui.selectbox[-1].select("Whole rows").run()
     ui.text_area[-1].set_value("P2,P1,P3,P4\n9007199254740993,1.00,2,3").run()
     assert not ui.exception and not ui.error
@@ -94,7 +94,7 @@ def test_fraction_limits():
 
 
 def test_long_fraction_standalone():
-    ui = AppTest.from_file("standalone/simulator.py", default_timeout=60).run()
+    ui = AppTest.from_file("standalone/v1_1.py", default_timeout=60).run()
     ui.number_input[0].set_value(2).run()
     ui.radio[0].set_value(ui.radio[0].options[2]).run()
     ui.selectbox[1].select("Transfer / compensate").run()
@@ -112,7 +112,7 @@ def test_long_fraction_standalone():
 
 
 def test_whole_support_standalone():
-    ui = AppTest.from_file("standalone/simulator.py", default_timeout=60).run()
+    ui = AppTest.from_file("standalone/v1_1.py", default_timeout=60).run()
     ui.number_input[0].set_value(2).run()
     ui.radio[0].set_value(ui.radio[0].options[2]).run()
     ui.selectbox[1].select("Direct target").run()

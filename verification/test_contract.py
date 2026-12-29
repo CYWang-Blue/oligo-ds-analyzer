@@ -30,7 +30,7 @@ def test_scaled_boundary(n, weight):
 
 @pytest.mark.parametrize("n", [3, 12])
 def test_group_and_noise_transitions(n):
-    ui = AppTest.from_file("../standalone/simulator.py", default_timeout=60).run()
+    ui = AppTest.from_file("../standalone/v1_1.py", default_timeout=60).run()
     ui.number_input[0].set_value(n).run()
     ui.radio[0].set_value(ui.radio[0].options[2]).run()
     for i in range(3):

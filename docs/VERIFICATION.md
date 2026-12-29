@@ -31,7 +31,7 @@ Rock reviews major technical milestones. Scientific review and automated verific
 
 ## v2 prototype runner
 
-Use the existing pinned environment described in [the prototype guide](../prototype/README.md). Run from the repository root with loopback port 8534 free. Use a new output path. The runner exercises `prototype/app.py` through desktop and touch-emulated Chromium, then replays the reference and measured ZIPs and separate diagnostics.
+Use the existing pinned environment described in [the prototype guide](../prototype/README.md). Run from the repository root with loopback port 8534 free. Use a new output path. The runner exercises `standalone/simulator.py` loading `prototype/app.py` through desktop and touch-emulated Chromium, then replays the reference and measured ZIPs and separate diagnostics.
 
 ```sh
 python -m pytest --collect-only -q -p no:cacheprovider

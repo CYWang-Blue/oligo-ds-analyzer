@@ -19,7 +19,7 @@ def app(monkeypatch):
 
     monkeypatch.setattr(st, "download_button", save)
     a = AppTest.from_file(
-        str(Path(__file__).resolve().parent / "standalone/simulator.py"),
+        str(Path(__file__).resolve().parent / "standalone/v1_1.py"),
         default_timeout=30,
     ).run()
     return a, exports
